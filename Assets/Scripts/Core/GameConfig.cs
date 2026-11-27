@@ -53,6 +53,5 @@ namespace AnimalArena
         public const float VetHealPerLevel = 0.10f;
         public const int VetBaseCost = 150;
         public const int VetUpgradeCostStep = 100;
-        public const int RestHealCostPerAnimal = 25;
     }
 }

@@ -25,9 +25,7 @@ namespace AnimalArena
 
         Text _detailsTitle;
         Text _detailsBody;
-        UiButtonView _healButton;
         UiButtonView _sellButton;
-        Text _healCaption;
         Text _teamStatus;
         Text _teamTitle;
 
@@ -102,22 +100,18 @@ namespace AnimalArena
                 _cards[i] = BuildBuildingCard(FarmBuildingInfo.All[i], 900f + i * 244f, 616f, 228f, 254f);
             }
 
-            // --- Футер: лечение и сброс ---
+            // --- Футер ---
             UiKit.Label(Root, "Footer",
-                "Стойло открывает слоты отряда. Питомник продаёт прокачанных животных. Школа даёт опыт.",
-                60f, 890f, 990f, 34f, 18, UiTheme.Muted, TextAnchor.MiddleLeft);
+                "Команда полностью исцеляется после серии. Ветеринар лечит между боями серии.",
+                60f, 890f, 1580f, 34f, 18, UiTheme.Muted, TextAnchor.MiddleLeft);
 
-            _healButton = UiKit.Button(Root, "ПОЛЕЧИТЬ КОМАНДУ", 1060f, 882f, 330f, 52f,
-                UiTheme.PanelAlt, delegate { if (Game.TryRestHeal()) Refresh(); }, 19);
-            _healCaption = _healButton.Caption;
-
-            UiKit.Button(Root, "СБРОСИТЬ ПРОГРЕСС", 1410f, 886f, 280f, 44f,
+            UiKit.Button(Root, "СБРОСИТЬ ПРОГРЕСС", 1660f, 886f, 220f, 44f,
                 UiTheme.Alpha(UiTheme.Bad, 0.65f), delegate
                 {
                     Game.ResetProgress();
                     _selected = null;
                     Refresh();
-                }, 15);
+                }, 14);
         }
 
         BuildingCard BuildBuildingCard(FarmBuilding type, float x, float y, float w, float h)
@@ -128,9 +122,16 @@ namespace AnimalArena
 
             Color accent = FarmBuildingInfo.Color(type);
             UiKit.Img(bg.transform, "Accent", 0f, 0f, w, 6f, accent, false);
-            UiKit.Label(bg.transform, "Name", FarmBuildingInfo.Name(type), 12f, 12f, w - 24f, 24f, 17,
+
+            var icon = GameArt.Building(type);
+            if (icon != null)
+            {
+                UiKit.ImgSprite(bg.transform, "Icon", w - 58f, 10f, 44f, 44f, icon, true);
+            }
+
+            UiKit.Label(bg.transform, "Name", FarmBuildingInfo.Name(type), 12f, 12f, w - 76f, 24f, 17,
                 UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            card.Effect = UiKit.Label(bg.transform, "Effect", "", 12f, 40f, w - 24f, 78f, 14,
+            card.Effect = UiKit.Label(bg.transform, "Effect", "", 12f, 40f, w - 76f, 78f, 14,
                 UiTheme.Muted, TextAnchor.UpperLeft);
             card.Level = UiKit.Label(bg.transform, "Level", "", 12f, 122f, w - 24f, 24f, 15,
                 accent, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -218,6 +219,12 @@ namespace AnimalArena
                 return;
             }
 
+            if (!Game.Profile.CanSellAnimal(slot))
+            {
+                Game.Toast("Нельзя продать последнее животное — у тебя не останется ни одного.");
+                return;
+            }
+
             int price = Game.GetSellPrice(animal);
             Game.ShowPopup("ПРОДАТЬ ЖИВОТНОЕ?",
                 animal.Def.Name + ", уровень " + animal.Level + "\n\n" +
@@ -290,10 +297,17 @@ namespace AnimalArena
             else if (emptyUnique) _detailsBody.text = BuildEmptyUniqueHint(_selected.Value.Index);
             else _detailsBody.text = BuildEmptyDetails();
 
+            if (animal != null && !animal.Def.IsUnique && !Game.Profile.CanSellAnimal(_selected.Value))
+            {
+                _detailsBody.text += "\n\n<color=#E05A55><b>Это последнее животное, и уникальных у тебя нет — " +
+                                     "продать его нельзя.</b></color>";
+            }
+
             if (animal != null && !animal.Def.IsUnique)
             {
-                _sellButton.SetCaption("ПРОДАТЬ +" + animal.SellPrice);
-                _sellButton.SetInteractable(true);
+                bool canSell = Game.Profile.CanSellAnimal(_selected.Value);
+                _sellButton.SetCaption(canSell ? "ПРОДАТЬ +" + animal.SellPrice : "ПОСЛЕДНЕЕ ЖИВОТНОЕ");
+                _sellButton.SetInteractable(canSell);
             }
             else if (animal != null && animal.Def.IsUnique)
             {
@@ -321,10 +335,6 @@ namespace AnimalArena
                     ? Color.Lerp(UiTheme.Panel, FarmBuildingInfo.Color(card.Type), 0.16f)
                     : UiTheme.Panel;
             }
-
-            int healCost = Game.Profile.RestHealCost;
-            _healButton.SetInteractable(Game.Profile.TeamCount > 0 && Game.Profile.Gold >= healCost);
-            _healCaption.text = "ПОЛЕЧИТЬ КОМАНДУ (" + healCost + ")";
         }
 
         string BuildEmptyDetails()
@@ -350,43 +360,7 @@ namespace AnimalArena
 
         string BuildDetails(AnimalInstance animal)
         {
-            var s = animal.Stats;
-            var sb = new StringBuilder();
-
-            sb.Append(animal.Def.CategoryLabel);
-            sb.Append("\n<color=#8695A8>Уровень ").Append(animal.Level).Append("   Опыт ")
-              .Append(Mathf.RoundToInt(animal.Xp)).Append("/").Append(Mathf.RoundToInt(animal.XpToNext))
-              .Append("</color>\n\n");
-
-            sb.Append("Здоровье: ").Append(Mathf.CeilToInt(animal.CurrentHP)).Append(" / ")
-              .Append(Mathf.RoundToInt(s.health)).Append("\n");
-            sb.Append("Выносливость: ").Append(Mathf.CeilToInt(animal.CurrentStamina)).Append(" / ")
-              .Append(Mathf.RoundToInt(s.stamina)).Append("\n");
-            sb.Append("Сила: ").Append(Mathf.RoundToInt(s.strength))
-              .Append("   Ловкость: ").Append(Mathf.RoundToInt(s.agility)).Append("\n");
-            sb.Append("Агрессивность: ").Append(Mathf.RoundToInt(s.aggression)).Append("\n");
-            sb.Append("Попадание: ").Append(Mathf.RoundToInt(s.HitChance)).Append("%   Уворот: ")
-              .Append(Mathf.RoundToInt(s.DodgeChance)).Append("%\n\n");
-
-            sb.Append("<color=#F0B429><b>Атака — ").Append(Spells.AttackName(animal.Def))
-              .Append("</b></color>\n<color=#8695A8>")
-              .Append(Spells.AttackDescription(animal.Def)).Append("</color>\n\n");
-
-            sb.Append("<color=#3FA7D6><b>Защита — ").Append(Spells.DefenseName(animal.Def))
-              .Append("</b></color>\n<color=#8695A8>")
-              .Append(Spells.DefenseDescription(animal.Def)).Append("</color>\n\n");
-
-            if (animal.Def.IsUnique)
-            {
-                sb.Append("<color=#C77DFF>Уникальное животное: нельзя купить или продать.\n");
-                sb.Append("Выдаётся за прохождение Арены и живёт в своём слоте.</color>");
-            }
-            else
-            {
-                sb.Append("Цена: <color=#F0B429>").Append(animal.Def.Price)
-                  .Append("</color>   ·   продажа: <color=#E05A55>").Append(animal.SellPrice).Append("</color>");
-            }
-            return sb.ToString();
+            return AnimalCardText.Build(animal, true);
         }
     }
 }

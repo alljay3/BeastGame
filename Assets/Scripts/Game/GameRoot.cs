@@ -32,7 +32,7 @@ namespace AnimalArena
         float _toastTimer;
         float _toastDuration = 2.2f;
 
-        public string GoldText { get { return "ЗОЛОТО: " + Profile.Gold; } }
+        public string GoldText { get { return Profile.Gold.ToString(); } }
 
         void Awake()
         {
@@ -45,15 +45,31 @@ namespace AnimalArena
             DontDestroyOnLoad(gameObject);
         }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Instance = null;
+        }
+
         void Start()
         {
+            Ads.Initialize();
+            SaveManager.Initialize(Profile);
             BuildCanvas();
             BuildScreens();
             ShowScreen(_city);
+
+            string loadMessage = SaveManager.TakeLastLoadMessage();
+            if (!string.IsNullOrEmpty(loadMessage)) Toast(loadMessage);
+
+            Sfx.Instance.StartMusic();
         }
 
         void Update()
         {
+            // Пока показывается реклама, не обрабатываем ESC и всплывающие сообщения.
+            if (Ads.IsShowing) return;
+
             // После domain reload (перекомпиляция во время Play) Unity-ссылки выживают,
             // а обычные C#-объекты (экраны) обнуляются. Пересобираем UI, чтобы игра не «умирала».
             if (_city == null)
@@ -62,12 +78,45 @@ namespace AnimalArena
                 return;
             }
 
+            SaveManager.Tick(Profile);
+
             if (_toastGroup != null && _toastTimer > 0f)
             {
                 _toastTimer -= Time.deltaTime;
                 if (_toastTimer <= 0f) _toastGroup.alpha = 0f;
                 else if (_toastTimer < 0.4f) _toastGroup.alpha = _toastTimer / 0.4f;
             }
+
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) HandleBack();
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            if (paused) SaveManager.SaveNow();
+        }
+
+        void OnApplicationQuit()
+        {
+            SaveManager.SaveNow();
+        }
+
+        /// <summary>ESC = НАЗАД: закрыть карточку/попап или вернуться в город.</summary>
+        void HandleBack()
+        {
+            if (_popup != null)
+            {
+                HidePopup();
+                return;
+            }
+
+            if (_current == _battle)
+            {
+                _battle.CloseCardIfOpen();
+                return;
+            }
+
+            if (_current != null && _current != _city) ShowCity();
         }
 
         void RebuildUiAfterReload()
@@ -81,9 +130,15 @@ namespace AnimalArena
             DragLayer = null;
             ToastLayer = null;
 
+            if (Profile == null) Profile = new PlayerProfile();
+
+            SaveManager.Initialize(Profile);
             BuildCanvas();
             BuildScreens();
             ShowScreen(_city);
+
+            string loadMessage = SaveManager.TakeLastLoadMessage();
+            if (!string.IsNullOrEmpty(loadMessage)) Toast(loadMessage);
         }
 
         void BuildCanvas()
@@ -163,11 +218,12 @@ namespace AnimalArena
             screen.Show();
         }
 
-        public void ShowCity() { ShowScreen(_city); }
-        public void ShowShop() { ShowScreen(_shop); }
-        public void ShowFarm() { ShowScreen(_farm); }
-        public void ShowArena() { ShowScreen(_arena); }
-        public void ShowUnderground() { ShowScreen(_underground); }
+        // Переходы между экранами — точки показа полноэкранной рекламы (кулдаун 5 минут).
+        public void ShowCity() { ShowScreen(_city); Ads.TryShowInterstitial(); }
+        public void ShowShop() { ShowScreen(_shop); Ads.TryShowInterstitial(); }
+        public void ShowFarm() { ShowScreen(_farm); Ads.TryShowInterstitial(); }
+        public void ShowArena() { ShowScreen(_arena); Ads.TryShowInterstitial(); }
+        public void ShowUnderground() { ShowScreen(_underground); Ads.TryShowInterstitial(); }
 
         public void RefreshCurrent()
         {
@@ -250,21 +306,29 @@ namespace AnimalArena
             var participants = Profile.GetTeamAlive();
             if (Profile.TeamCapacity == 0)
             {
+                Sfx.PlayError();
                 Toast("Сначала построй Стойло на Ферме — без него отряд равен 0.");
                 return;
             }
             if (participants.Count == 0)
             {
+                Sfx.PlayError();
                 Toast("В команде нет живых животных. Загляни на Ферму.");
                 return;
             }
 
+            // Бонус фиксируется на старте боя: если реклама закончилась перед боем,
+            // награда останется удвоенной, даже если сам бой немного затянется.
+            float xpBoost = Ads.XpBoostMultiplier;
             ScreenBase returnScreen = _current;
             ShowScreen(_battle);
             _battle.Play(title, participants, enemies, delegate(bool won)
             {
                 RewardInfo info = null;
-                if (won) info = BattleMath.Award(Profile, participants, enemies, xpMultiplier);
+                if (won) info = BattleMath.Award(Profile, participants, enemies, xpMultiplier, xpBoost);
+
+                // Страховка от софтлока: если все выбыли (победа ценой команды), поднимаем отряд.
+                if (Profile.TeamAliveCount == 0) Profile.RestoreTeamFully();
 
                 if (_current == _battle)
                 {
@@ -272,13 +336,17 @@ namespace AnimalArena
                 }
                 if (onFinished != null) onFinished(won, info);
                 RefreshCurrent();
+                SaveManager.SaveNow();
             });
         }
 
         static string RewardsText(RewardInfo info)
         {
             if (info == null) return "";
-            string text = "+" + info.Xp + " опыта   ·   +" + info.Gold + " золота";
+            string text = "+" + info.Xp + " опыта";
+            if (info.XpMultiplier > 1.01f)
+                text += " <color=#F0B429><b>(×" + info.XpMultiplier.ToString("0.#") + " бонус рекламы)</b></color>";
+            text += "   ·   +" + info.Gold + " золота";
             if (info.LevelUps.Count > 0)
             {
                 text += "\n\nНовый уровень:";
@@ -296,9 +364,21 @@ namespace AnimalArena
                 Toast("Этот уровень Арены ещё закрыт.");
                 return;
             }
+            if (Profile.TeamCount == 0)
+            {
+                Sfx.PlayError();
+                ShowPopup("БОЕВАЯ КОМАНДА НЕ СОБРАНА",
+                    "В боевой команде нет животных.\n\nПеретащи хотя бы одного бойца из инвентаря " +
+                    "в боевую команду на Ферме — и возвращайся на Арену.",
+                    "НА ФЕРМУ", ShowFarm, UiTheme.Bad);
+                return;
+            }
             if (Profile.TeamAliveCount == 0)
             {
-                Toast("В команде нет живых животных. Загляни на Ферму.");
+                Sfx.PlayError();
+                ShowPopup("БОЕВАЯ КОМАНДА НЕ ГОТОВА",
+                    "Все животные в боевой команде выбыли.\n\nЗайди на Ферму, чтобы восстановить бойцов.",
+                    "НА ФЕРМУ", ShowFarm, UiTheme.Bad);
                 return;
             }
 
@@ -395,6 +475,7 @@ namespace AnimalArena
 
             if (Profile.TeamAliveCount == 0)
             {
+                Sfx.PlayError();
                 Toast("В команде нет живых животных. Загляни на Ферму.");
                 return;
             }
@@ -437,7 +518,9 @@ namespace AnimalArena
 
             Profile.Gold -= def.Price;
             Profile.AddToStorage(AnimalInstance.CreateForPlayer(def, Profile.ShopAnimalLevel));
+            Sfx.PlayPurchase();
             Toast("Куплен: " + def.Name + " (ур. " + Profile.ShopAnimalLevel + ")");
+            SaveManager.SaveNow();
             return true;
         }
 
@@ -460,9 +543,16 @@ namespace AnimalArena
                 return false;
             }
 
+            if (!Profile.CanSellAnimal(slot))
+            {
+                Toast("Нельзя продать последнее животное — у тебя не останется ни одного.");
+                return false;
+            }
+
             int price = Profile.SellAnimal(slot);
             Toast("Продан: " + animal.Def.Name + " (ур. " + animal.Level + ") за " + price + " золота");
             RefreshCurrent();
+            SaveManager.SaveNow();
             return true;
         }
 
@@ -486,6 +576,7 @@ namespace AnimalArena
 
             Profile.Gold -= cost;
             Profile.SetBuildingLevel(building, level + 1);
+            Sfx.PlayUpgrade();
 
             string extra = "";
             if (building == FarmBuilding.Stable)
@@ -497,6 +588,7 @@ namespace AnimalArena
 
             Toast(FarmBuildingInfo.Name(building) + " → ур. " + (level + 1) + extra);
             RefreshCurrent();
+            SaveManager.SaveNow();
             return true;
         }
 
@@ -505,30 +597,10 @@ namespace AnimalArena
             return TryUpgradeBuilding(FarmBuilding.Vet);
         }
 
-        public bool TryRestHeal()
-        {
-            if (Profile.TeamCount == 0)
-            {
-                Toast("В команде нет животных.");
-                return false;
-            }
-
-            int cost = Profile.RestHealCost;
-            if (Profile.Gold < cost)
-            {
-                Toast("Не хватает золота на лечение: нужно " + cost);
-                return false;
-            }
-
-            Profile.Gold -= cost;
-            Profile.RestoreTeamFully();
-            Toast("Команда полностью исцелена за " + cost + " золота.");
-            return true;
-        }
-
         public void ResetProgress()
         {
             Profile.ResetProgress();
+            SaveManager.SaveNow();
             Toast("Прогресс сброшен.");
             RefreshCurrent();
         }
@@ -556,6 +628,7 @@ namespace AnimalArena
             }
 
             Toast("Демо-команда собрана: 5 животных, " + Profile.Gold + " золота.");
+            SaveManager.SaveNow();
             ShowFarm();
         }
     }

@@ -124,6 +124,16 @@ namespace AnimalArena
             }
         }
 
+        public int UniqueCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (var animal in AllOwned) if (animal.Def.IsUnique) n++;
+                return n;
+            }
+        }
+
         public bool HasStorageSpace
         {
             get
@@ -344,11 +354,23 @@ namespace AnimalArena
             return true;
         }
 
-        public int SellAnimal(SlotRef slot)
+        /// <summary>
+        /// Можно ли продать животное из слота. Нельзя продать уникальное, а также последнее
+        /// обычное животное, если уникальных у игрока нет — иначе он останется без животных.
+        /// </summary>
+        public bool CanSellAnimal(SlotRef slot)
         {
             AnimalInstance animal = Get(slot);
-            if (animal == null || animal.Def.IsUnique) return 0;
+            if (animal == null || animal.Def.IsUnique) return false;
+            if (OwnedCount <= 1 && UniqueCount == 0) return false;
+            return true;
+        }
 
+        public int SellAnimal(SlotRef slot)
+        {
+            if (!CanSellAnimal(slot)) return 0;
+
+            AnimalInstance animal = Get(slot);
             int price = animal.SellPrice;
             Set(slot, null);
             Gold += price;
@@ -371,11 +393,6 @@ namespace AnimalArena
             {
                 if (Team[i] != null) Team[i].RestoreFully();
             }
-        }
-
-        public int RestHealCost
-        {
-            get { return Mathf.Max(1, TeamCount) * GameConfig.RestHealCostPerAnimal; }
         }
 
         public int VetUpgradeCost

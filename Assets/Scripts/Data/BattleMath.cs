@@ -8,6 +8,7 @@ namespace AnimalArena
     {
         public int Xp;
         public int Gold;
+        public float XpMultiplier = 1f;
         public readonly List<string> LevelUps = new List<string>();
     }
 
@@ -32,15 +33,17 @@ namespace AnimalArena
 
         /// <summary>Начисляет золото в профиль и опыт участникам. Возвращает сводку для попапа.</summary>
         public static RewardInfo Award(PlayerProfile profile, List<AnimalInstance> participants,
-                                       List<AnimalInstance> enemies, float multiplier)
+                                       List<AnimalInstance> enemies, float multiplier, float xpBoost = 1f)
         {
             // Бонус Школы применяется к итоговому опыту после всех множителей режима.
-            float totalXp = TotalXp(enemies, multiplier) * (1f + profile.XpBonus);
-            int gold = GoldFor(totalXp);
+            float baseXp = TotalXp(enemies, multiplier) * (1f + profile.XpBonus);
+            float boost = Mathf.Max(1f, xpBoost);
+            float totalXp = baseXp * boost;
+            int gold = GoldFor(baseXp);
 
             profile.Gold += gold;
 
-            var info = new RewardInfo { Xp = Mathf.RoundToInt(totalXp), Gold = gold };
+            var info = new RewardInfo { Xp = Mathf.RoundToInt(totalXp), Gold = gold, XpMultiplier = boost };
             float perAnimal = totalXp / Mathf.Max(1, participants.Count);
             for (int i = 0; i < participants.Count; i++)
             {

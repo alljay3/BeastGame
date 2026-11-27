@@ -16,7 +16,8 @@ namespace AnimalArena
         {
             public BattleUnit Unit;
             public RectTransform Root;
-            public Image Body;
+            public Image Art;
+            public Image Shadow;
             public Image Hp;
             public Image Sta;
             public Text Name;
@@ -24,18 +25,20 @@ namespace AnimalArena
             public Text HpText;
             public Text DefendBadge;
             public Color CategoryColor;
+            public bool UsesSprite;
             public Vector2 Home;
+            public float Height;
         }
 
         const float BoardTop = 130f;
         const float BoardHeight = 720f;
-        const float TokenW = 320f;
-        const float TokenH = 104f;
+        const float TokenW = 240f;
 
         readonly List<UnitView> _views = new List<UnitView>();
 
         RectTransform _board;
         RectTransform _fx;
+        RectTransform _pauseLayer;
         Text _title;
         Text _roundText;
         Text _log;
@@ -46,23 +49,32 @@ namespace AnimalArena
         BattleEngine _engine;
         Action<bool> _onFinished;
         float _speed = 1f;
+        float _savedTimeScale = 1f;
+        bool _paused;
         Coroutine _battleRoutine;
 
         protected override void Build()
         {
-            var bg = UiKit.Img(Root, "BattleBg", 0f, 0f, W, H, UiTheme.Hex("#0B0F16"), false);
+            var arenaArt = GameArt.Arena;
+            if (arenaArt != null) UiKit.ImgSprite(Root, "ArenaBg", 0f, 0f, W, H, arenaArt, false);
+
+            var bg = UiKit.Img(Root, "BattleBg", 0f, 0f, W, H,
+                arenaArt != null ? new Color(0f, 0f, 0f, 0.42f) : UiTheme.Hex("#0B0F16"), false);
             bg.gameObject.AddComponent<UiInteractive>(); // блокирует клики по экранам под боем
 
-            UiKit.Img(Root, "TopBar", 0f, 0f, W, 96f, UiTheme.Panel, false);
+            UiKit.Img(Root, "TopBar", 0f, 0f, W, 96f, new Color(0.06f, 0.07f, 0.09f, 0.88f), false);
             UiKit.Img(Root, "TopLine", 0f, 94f, W, 3f, UiTheme.Accent, false);
+            UiKit.Img(Root, "TopFade", 0f, 96f, W, 70f, new Color(0f, 0f, 0f, 0.28f), false);
 
             _title = UiKit.Label(Root, "Title", "", 48f, 22f, 1200f, 56f, 30, UiTheme.Text,
                 TextAnchor.MiddleLeft, FontStyle.Bold);
             _roundText = UiKit.Label(Root, "Round", "РАУНД 0", 1380f, 24f, 480f, 52f, 26, UiTheme.Accent,
                 TextAnchor.MiddleRight, FontStyle.Bold);
 
+            UiKit.Img(Root, "PlayerLabelBg", 160f, 96f, 440f, 32f, new Color(0f, 0f, 0f, 0.45f));
             _playerLabel = UiKit.Label(Root, "PlayerLabel", "ТВОЯ КОМАНДА", 170f, 98f, 420f, 28f, 20,
                 UiTheme.Good, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.Img(Root, "EnemyLabelBg", 1320f, 96f, 440f, 32f, new Color(0f, 0f, 0f, 0.45f));
             _enemyLabel = UiKit.Label(Root, "EnemyLabel", "ПРОТИВНИК", 1330f, 98f, 420f, 28f, 20,
                 UiTheme.Bad, TextAnchor.MiddleRight, FontStyle.Bold);
 
@@ -72,7 +84,10 @@ namespace AnimalArena
 
             _fx = UiKit.Rect(Root, "Fx", 0f, 0f, W, H);
 
-            UiKit.Img(Root, "BottomBar", 0f, 862f, W, 218f, UiTheme.Panel, false);
+            _pauseLayer = UiKit.Rect(Root, "PauseLayer", 0f, 0f, W, H);
+            _pauseLayer.gameObject.SetActive(false);
+
+            UiKit.Img(Root, "BottomBar", 0f, 862f, W, 218f, new Color(0.06f, 0.07f, 0.09f, 0.88f), false);
             UiKit.Img(Root, "BottomLine", 0f, 862f, W, 3f, UiTheme.PanelAlt, false);
             _log = UiKit.Label(Root, "Log", "", 120f, 888f, 1240f, 60f, 24, UiTheme.Text,
                 TextAnchor.MiddleLeft);
@@ -92,6 +107,8 @@ namespace AnimalArena
                 Game.StopCoroutine(_battleRoutine);
                 _battleRoutine = null;
             }
+
+            if (_paused) CloseUnitCard();
 
             _title.text = title;
             _roundText.text = "РАУНД 0";
@@ -138,40 +155,63 @@ namespace AnimalArena
         void BuildSide(List<BattleUnit> units, float x)
         {
             int count = units.Count;
-            float spacing = count <= 1 ? 0f : Mathf.Min(120f, 640f / (count - 1));
+            float tokenH = count <= 5 ? 148f : 108f;
+            float spacing = count <= 1 ? 0f : Mathf.Min(tokenH + 14f, (BoardHeight - tokenH) / (count - 1));
             float total = spacing * (count - 1);
             float startCenter = BoardHeight * 0.5f - total * 0.5f;
 
             for (int i = 0; i < count; i++)
             {
                 var unit = units[i];
-                float y = startCenter + i * spacing - TokenH * 0.5f;
+                float y = startCenter + i * spacing - tokenH * 0.5f;
 
-                var rt = UiKit.Rect(_board, "Unit_" + unit.Side + "_" + i, x, y, TokenW, TokenH);
+                var rt = UiKit.Rect(_board, "Unit_" + unit.Side + "_" + i, x, y, TokenW, tokenH);
                 var view = new UnitView
                 {
                     Unit = unit,
                     Root = rt,
                     Home = rt.anchoredPosition,
-                    CategoryColor = CategoryInfo.Color(unit.Category)
+                    CategoryColor = CategoryInfo.Color(unit.Category),
+                    Height = tokenH
                 };
 
-                view.Body = UiKit.Img(rt, "Body", 0f, 0f, TokenW, TokenH, view.CategoryColor);
-                UiKit.Img(rt, "Side", unit.Side == BattleSide.Player ? 0f : TokenW - 6f, 0f, 6f, TokenH,
-                    unit.Side == BattleSide.Player ? UiTheme.Good : UiTheme.Bad, false);
-
-                view.Name = UiKit.Label(rt, "Name", unit.Instance.Def.Name, 16f, 8f, 240f, 30f, 21,
+                // Полоски здоровья и выносливости — сверху, на компактной подложке.
+                UiKit.Img(rt, "BarsBg", 0f, 0f, TokenW, 50f, new Color(0.04f, 0.05f, 0.07f, 0.72f));
+                view.Name = UiKit.Label(rt, "Name", unit.Instance.Def.Name, 8f, 2f, TokenW - 64f, 18f, 14,
                     UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-                view.Level = UiKit.Label(rt, "Level", "ур. " + unit.Instance.Level, 16f, 34f, 160f, 22f, 16,
-                    UiTheme.Alpha(UiTheme.Text, 0.8f), TextAnchor.MiddleLeft);
-                view.HpText = UiKit.Label(rt, "HpText", "", 150f, 46f, 154f, 18f, 16, UiTheme.Text,
-                    TextAnchor.MiddleRight);
-                view.Hp = UiKit.Bar(rt, "HpBar", 16f, 68f, 288f, 12f, UiTheme.Alpha(UiTheme.Bg, 0.8f),
-                    unit.Side == BattleSide.Player ? UiTheme.HpBar : UiTheme.Bad);
-                view.Sta = UiKit.Bar(rt, "StaBar", 16f, 84f, 288f, 6f, UiTheme.Alpha(UiTheme.Bg, 0.8f),
-                    UiTheme.StaminaBar);
-                view.DefendBadge = UiKit.Label(rt, "Defend", "ЗАЩ", 240f, 8f, 64f, 24f, 15,
+                view.DefendBadge = UiKit.Label(rt, "Defend", "ЗАЩ", TokenW - 60f, 2f, 52f, 18f, 11,
                     UiTheme.Defend, TextAnchor.MiddleRight, FontStyle.Bold);
+                view.Level = UiKit.Label(rt, "Level", "ур. " + unit.Instance.Level, 8f, 20f, 66f, 14f, 11,
+                    UiTheme.Alpha(UiTheme.Text, 0.82f), TextAnchor.MiddleLeft);
+                view.HpText = UiKit.Label(rt, "HpText", "", 76f, 20f, TokenW - 86f, 14f, 11, UiTheme.Text,
+                    TextAnchor.MiddleRight);
+                view.Hp = UiKit.Bar(rt, "HpBar", 10f, 34f, TokenW - 20f, 8f, UiTheme.Alpha(UiTheme.Bg, 0.85f),
+                    unit.Side == BattleSide.Player ? UiTheme.HpBar : UiTheme.Bad);
+                view.Sta = UiKit.Bar(rt, "StaBar", 10f, 45f, TokenW - 20f, 5f, UiTheme.Alpha(UiTheme.Bg, 0.85f),
+                    UiTheme.StaminaBar);
+
+                // Само животное — без карточки, целиком на поле.
+                float artSize = tokenH - 50f;
+                float artX = (TokenW - artSize) * 0.5f;
+                const float artY = 50f;
+
+                view.Shadow = UiKit.Img(rt, "Shadow", (TokenW - 100f) * 0.5f, artY + artSize - 16f, 100f, 18f,
+                    new Color(0f, 0f, 0f, 0.30f));
+
+                var sprite = GameArt.Animal(unit.Instance.Def.Id);
+                view.UsesSprite = sprite != null;
+                if (sprite != null)
+                {
+                    view.Art = UiKit.ImgSprite(rt, "Art", artX, artY, artSize, artSize, sprite, true);
+                }
+                else
+                {
+                    view.Art = UiKit.Img(rt, "Art", artX + artSize * 0.12f, artY + artSize * 0.12f,
+                        artSize * 0.76f, artSize * 0.76f, view.CategoryColor);
+                }
+
+                var hit = rt.gameObject.AddComponent<UiInteractive>();
+                hit.Click = delegate { ShowUnitCard(view); };
 
                 _views.Add(view);
                 RefreshUnit(view);
@@ -184,10 +224,19 @@ namespace AnimalArena
             var instance = view.Unit.Instance;
             bool dead = !instance.IsAlive;
 
-            Color body = view.CategoryColor;
-            if (dead) body = Color.Lerp(UiTheme.Bad, UiTheme.Bg, 0.72f);
-            else if (view.Unit.IsDefending) body = Color.Lerp(body, UiTheme.Defend, 0.6f);
-            view.Body.color = body;
+            Color tint = Color.white;
+            if (view.Unit.IsDefending) tint = Color.Lerp(tint, UiTheme.Defend, 0.65f);
+            if (dead) tint = new Color(0.35f, 0.35f, 0.4f, 0.45f);
+            if (!view.UsesSprite && !dead)
+            {
+                tint = view.Unit.IsDefending ? Color.Lerp(view.CategoryColor, UiTheme.Defend, 0.65f) : view.CategoryColor;
+            }
+            else if (!view.UsesSprite && dead)
+            {
+                tint = Color.Lerp(UiTheme.Bad, UiTheme.Bg, 0.7f);
+            }
+            view.Art.color = tint;
+            view.Shadow.enabled = !dead;
 
             UiKit.SetBar(view.Hp, instance.HpPercent);
             UiKit.SetBar(view.Sta, instance.StaminaPercent);
@@ -204,6 +253,79 @@ namespace AnimalArena
                 if (_views[i].Unit == unit) return _views[i];
             }
             return null;
+        }
+
+        // --- Пауза и карточка животного ---
+
+        public bool CloseCardIfOpen()
+        {
+            if (!_paused) return false;
+            CloseUnitCard();
+            return true;
+        }
+
+        void ShowUnitCard(UnitView view)
+        {
+            if (_paused || view == null || view.Unit == null) return;
+
+            _paused = true;
+            _savedTimeScale = Time.timeScale;
+            Time.timeScale = 0f;
+
+            ClearPauseLayer();
+            _pauseLayer.gameObject.SetActive(true);
+
+            var dim = UiKit.Img(_pauseLayer, "Dim", 0f, 0f, W, H, new Color(0f, 0f, 0f, 0.55f), false);
+            var dimHit = dim.gameObject.AddComponent<UiInteractive>();
+            dimHit.Click = CloseUnitCard;
+
+            Vector2 p = view.Root.anchoredPosition;
+            float centerX = p.x + TokenW * 0.5f;
+            float top = BoardTop - p.y;
+
+            const float cardW = 460f;
+            const float cardH = 400f;
+            float cardX = Mathf.Clamp(centerX - cardW * 0.5f, 20f, W - cardW - 20f);
+            float cardY = top - cardH - 12f;
+            if (cardY < 100f) cardY = top + view.Height + 12f;
+            cardY = Mathf.Clamp(cardY, 100f, H - cardH - 20f);
+
+            var panel = UiKit.Img(_pauseLayer, "UnitCard", cardX, cardY, cardW, cardH,
+                new Color(0.06f, 0.07f, 0.10f, 0.97f));
+            panel.gameObject.AddComponent<UiInteractive>(); // клик по карточке не закрывает
+
+            UiKit.Img(panel.transform, "AccentBar", 0f, 0f, cardW, 5f, view.CategoryColor, false);
+            UiKit.Label(panel.transform, "Name", view.Unit.Instance.Def.Name, 20f, 14f, cardW - 150f, 34f, 26,
+                view.Unit.Instance.Def.IsUnique ? UiTheme.Unique : UiTheme.Text,
+                TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.Label(panel.transform, "Pause", "ПАУЗА", cardW - 140f, 18f, 120f, 26f, 14,
+                UiTheme.Accent, TextAnchor.MiddleRight, FontStyle.Bold);
+            UiKit.Label(panel.transform, "Sub",
+                view.Unit.Instance.Def.CategoryLabel + " · ур. " + view.Unit.Instance.Level,
+                20f, 48f, cardW - 40f, 22f, 14, UiTheme.Muted, TextAnchor.MiddleLeft);
+
+            var body = UiKit.Label(panel.transform, "Body", AnimalCardText.Build(view.Unit.Instance, false),
+                20f, 76f, cardW - 40f, 294f, 14, UiTheme.Text, TextAnchor.UpperLeft);
+            body.lineSpacing = 1.0f;
+
+            UiKit.Label(panel.transform, "CloseHint", "Клик вне карточки или ESC — закрыть",
+                20f, 374f, cardW - 40f, 18f, 12, UiTheme.Muted, TextAnchor.MiddleLeft);
+        }
+
+        void CloseUnitCard()
+        {
+            Time.timeScale = _savedTimeScale <= 0f ? 1f : _savedTimeScale;
+            _paused = false;
+            ClearPauseLayer();
+            _pauseLayer.gameObject.SetActive(false);
+        }
+
+        void ClearPauseLayer()
+        {
+            for (int i = _pauseLayer.childCount - 1; i >= 0; i--)
+            {
+                UnityEngine.Object.Destroy(_pauseLayer.GetChild(i).gameObject);
+            }
         }
 
         // --- Основной цикл боя ---
@@ -228,6 +350,7 @@ namespace AnimalArena
                         break;
 
                     case BattleEventType.Defend:
+                        Sfx.PlayDefend();
                         if (actorView != null)
                         {
                             RefreshUnit(actorView);
@@ -238,6 +361,7 @@ namespace AnimalArena
                         break;
 
                     case BattleEventType.AttackStart:
+                        Sfx.PlayAttack();
                         if (actorView != null) yield return Lunge(actorView, targetView, 0.16f);
                         break;
 
@@ -278,6 +402,7 @@ namespace AnimalArena
                         break;
 
                     case BattleEventType.Miss:
+                        Sfx.PlayDodge();
                         if (targetView != null)
                         {
                             PopupAt(targetView, "ПРОМАХ", UiTheme.Muted, 30);
@@ -303,6 +428,8 @@ namespace AnimalArena
                         break;
 
                     case BattleEventType.Finished:
+                        if (ev.Winner == BattleSide.Player) Sfx.PlayVictory();
+                        else Sfx.PlayDefeat();
                         _roundText.text = "БОЙ ОКОНЧЕН";
                         _log.text = ev.Text;
                         yield return Wait(0.3f);
@@ -383,8 +510,7 @@ namespace AnimalArena
 
             Vector2 position = view.Root.anchoredPosition;
             float centerX = position.x + TokenW * 0.5f;
-            float top = BoardTop - position.y + 14f;
-
+            float top = BoardTop - position.y + 44f;
             var label = UiKit.Label(_fx, "Popup", text, centerX - 150f, top, 300f, 56f, size, color,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             Game.StartCoroutine(FloatPopup(label, 0.95f));

@@ -27,6 +27,8 @@ namespace AnimalArena
     public class UiInteractive : MonoBehaviour
     {
         public Action Click;
+        public Action HoverEnter;
+        public Action HoverExit;
         public Func<bool> Enabled;
         public IUiDraggable Draggable;
         public IUiDropTarget DropTarget;
@@ -82,6 +84,7 @@ namespace AnimalArena
         public RectTransform DragLayer;
 
         UiInteractive _pressed;
+        UiInteractive _hovered;
         Vector2 _pressPosition;
         bool _dragging;
         object _payload;
@@ -90,10 +93,20 @@ namespace AnimalArena
 
         void Update()
         {
+            // Во время рекламы не даём кликать по игре под рекламным окном.
+            if (Ads.IsShowing)
+            {
+                if (_dragging) CancelDrag();
+                _pressed = null;
+                SetHovered(null);
+                return;
+            }
+
             Pointer pointer = Pointer.current;
             if (pointer == null)
             {
                 if (_dragging) CancelDrag();
+                SetHovered(null);
                 return;
             }
 
@@ -101,8 +114,11 @@ namespace AnimalArena
             bool pressed = pointer.press.wasPressedThisFrame;
             bool released = pointer.press.wasReleasedThisFrame;
 
+            UpdateHover(position);
+
             if (pressed)
             {
+                Sfx.UnlockMusic();
                 _pressPosition = position;
                 _pressed = UiInteractive.Hit(position, null);
                 if (_pressed != null && !_pressed.IsEnabled) _pressed = null;
@@ -121,7 +137,11 @@ namespace AnimalArena
                 else if (_pressed != null && _pressed.IsEnabled)
                 {
                     var hit = UiInteractive.Hit(position, null);
-                    if (hit == _pressed && _pressed.Click != null) _pressed.Click();
+                    if (hit == _pressed && _pressed.Click != null)
+                    {
+                        Sfx.PlayClick();
+                        _pressed.Click();
+                    }
                 }
                 _pressed = null;
             }
@@ -130,6 +150,21 @@ namespace AnimalArena
                 if (_dragging) CancelDrag();
                 _pressed = null;
             }
+        }
+
+        void UpdateHover(Vector2 screenPosition)
+        {
+            var hit = UiInteractive.Hit(screenPosition, null);
+            SetHovered(hit);
+        }
+
+        void SetHovered(UiInteractive target)
+        {
+            if (_hovered == target) return;
+
+            if (_hovered != null && _hovered.HoverExit != null) _hovered.HoverExit();
+            _hovered = target;
+            if (_hovered != null && _hovered.HoverEnter != null) _hovered.HoverEnter();
         }
 
         void StartDrag(UiInteractive source)

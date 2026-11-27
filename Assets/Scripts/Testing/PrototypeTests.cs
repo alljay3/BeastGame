@@ -196,10 +196,23 @@ namespace AnimalArena
 
             var profile = new PlayerProfile { Gold = 0 };
             profile.AddToStorage(turtle);
+            Check(!profile.CanSellAnimal(new SlotRef(SlotKind.Storage, 0)),
+                "Последнее животное без уникальных продать нельзя");
+            Check(profile.SellAnimal(new SlotRef(SlotKind.Storage, 0)) == 0 && profile.OwnedCount == 1,
+                "Продажа последнего животного не срабатывает");
+
+            profile.AddToStorage(new AnimalInstance(AnimalDatabase.Get("frog")));
             int price = profile.SellAnimal(new SlotRef(SlotKind.Storage, 0));
             Check(price == 570 && profile.Gold == 570, "Продажа начисляет золото");
             Check(profile.Storage[0] == null, "Слот освобождается после продажи");
             Check(profile.SellAnimal(new SlotRef(SlotKind.Storage, 0)) == 0, "Продажа пустого слота = 0 золота");
+
+            // Если есть уникальное животное, последнее обычное продать можно.
+            var withUnique = new PlayerProfile { StableLevel = 5 };
+            withUnique.GrantUnique("shadow_cat");
+            withUnique.AddToStorage(new AnimalInstance(AnimalDatabase.Get("turtle")));
+            Check(withUnique.CanSellAnimal(new SlotRef(SlotKind.Storage, 0)),
+                "При наличии уникального последнее обычное можно продать");
 
             // Питомник: купленное сразу 6 уровня продаётся без наценки (иначе бесконечные деньги).
             var fromKennel = AnimalInstance.CreateForPlayer(AnimalDatabase.Get("turtle"), 6);
@@ -319,9 +332,8 @@ namespace AnimalArena
             Check(hasCat, "Гость Тень-Кот реально попадает в состав противника");
 
             var arenaEnemies10 = BattleMath.CreateArenaEnemies(9, 5, 5, 1f);
-            int guests10 = 0;
-            for (int i = 0; i < arenaEnemies10.Count; i++) if (arenaEnemies10[i].Def.IsUnique) guests10++;
-            Check(guests10 == 2, "На 10 уровне в составе два уникальных (найдено " + guests10 + ")");
+            Check(arenaEnemies10[0].Def.Id == "ancient_turtle" && arenaEnemies10[1].Def.Id == "mammoth",
+                "На 10 уровне в составе Черепаха и Мамонт");
         }
 
         static void CheckUniqueAbilities()

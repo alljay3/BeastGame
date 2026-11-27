@@ -1,75 +1,171 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace AnimalArena
 {
+    /// <summary>Карта города: картинка деревни + кликабельные здания с жёлтым выделением.</summary>
     public class CityScreen : ScreenBase
     {
-        Text _progress;
+        class Hotspot
+        {
+            public RectTransform Root;
+            public Image Fill;
+            public Image[] Borders;
+            public string Title;
+        }
+
+        readonly List<Hotspot> _spots = new List<Hotspot>();
+        RectTransform _hoverBar;
+        Text _hoverTitle;
 
         protected override void Build()
         {
-            BuildBackground();
+            var village = GameArt.Village;
+            if (village != null) UiKit.ImgSprite(Root, "Village", 0f, 0f, W, H, village, false);
+            else UiKit.Img(Root, "Background", 0f, 0f, W, H, UiTheme.Bg, false);
 
-            UiKit.Img(Root, "Sky", 0f, 0f, W, 380f, UiTheme.Hex("#182131"), false);
-            UiKit.Img(Root, "Ground", 0f, 900f, W, 180f, UiTheme.Hex("#121820"), false);
-            UiKit.Img(Root, "HeaderLine", 0f, 102f, W, 3f, UiTheme.Accent, false);
-            UiKit.Label(Root, "Title", "ANIMAL ARENA", 48f, 22f, 900f, 64f, 40, UiTheme.Text,
-                TextAnchor.MiddleLeft, FontStyle.Bold);
-            GoldLabel = UiKit.Label(Root, "Gold", "ЗОЛОТО: 0", 1180f, 24f, 380f, 56f, 30,
-                UiTheme.Accent, TextAnchor.MiddleRight, FontStyle.Bold);
+            // Прозрачная верхняя панель: без названия игры, только золото (иконка + сумма).
+            GoldLabel = UiKit.GoldCounter(Root, "Gold", 1880f, 20f, 44f, 30);
+            BuildAccountBadge();
+            BuildRewardedAdIcon();
 
-            _progress = UiKit.Label(Root, "Progress", "", 48f, 108f, 1200f, 34f, 20, UiTheme.Muted,
-                TextAnchor.MiddleLeft);
+            // Здания на картинке: амбар = ферма, лавка = магазин, яма = подполье, камень = арена.
+            AddSpot("ФЕРМА", 150f, 112f, 366f, 282f, Game.ShowFarm);
+            AddSpot("МАГАЗИН", 1284f, 159f, 413f, 282f, Game.ShowShop);
+            AddSpot("ПОДПОЛЬНЫЕ БОИ", 131f, 581f, 450f, 375f, Game.ShowUnderground);
+            AddSpot("АРЕНА", 1265f, 478f, 451f, 366f, Game.ShowArena);
 
-            Building(120f, 200f, 800f, 320f, "МАГАЗИН ЖИВОТНЫХ",
-                "20 животных. Все покупаются 1 уровня.\nЦена зависит от базовых статов.",
-                UiTheme.Hex("#2E7D5B"), Game.ShowShop);
+            // Подсказка внизу слева.
+            UiKit.Img(Root, "HintBg", 24f, 984f, 700f, 56f, new Color(0f, 0f, 0f, 0.42f));
+            UiKit.Label(Root, "Hint", "Нажми на здание", 40f, 994f, 700f, 40f, 27,
+                UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
 
-            Building(1000f, 200f, 800f, 320f, "АРЕНА",
-                "10 уровней, серии боёв.\nHP сохраняется между боями серии.",
-                UiTheme.Hex("#8E5A2B"), Game.ShowArena);
+            // Панель с названием здания при наведении.
+            _hoverBar = UiKit.Img(Root, "HoverBar", 560f, 976f, 800f, 70f,
+                new Color(0.05f, 0.06f, 0.08f, 0.88f)).rectTransform;
+            var blocker = _hoverBar.gameObject.AddComponent<UiInteractive>();
+            blocker.Click = null;
+            _hoverTitle = UiKit.Label(_hoverBar, "HoverTitle", "", 20f, 8f, 760f, 54f, 30, UiTheme.Accent,
+                TextAnchor.MiddleCenter, FontStyle.Bold);
+            _hoverBar.gameObject.SetActive(false);
 
-            Building(120f, 560f, 800f, 320f, "ФЕРМА",
-                "Инвентарь на 10 животных и 5 боевых слотов.\nПеретаскивай карточки, качай ветеринара.",
-                UiTheme.Hex("#2E5E8E"), Game.ShowFarm);
-
-            Building(1000f, 560f, 800f, 320f, "ПОДПОЛЬНЫЕ БОИ",
-                "Один бой. Три сложности.\nБыстрый способ добыть опыт и золото.",
-                UiTheme.Hex("#7A3E8E"), Game.ShowUnderground);
-
-            UiKit.Label(Root, "Footer",
-                "Прототип на грейбоксах · бой полностью автоматический · животные ставятся в команду перетаскиванием",
-                48f, 992f, 1400f, 40f, 20, UiTheme.Muted, TextAnchor.MiddleLeft);
-
-            Game.MakeButton(Root, "ДЕМО-КОМАНДА", 1520f, 976f, 340f, 54f, UiTheme.PanelAlt,
-                Game.DebugSetupDemoTeam, 20);
+            Game.MakeButton(Root, "ДЕМО-КОМАНДА", 1620f, 984f, 250f, 58f,
+                new Color(0.12f, 0.14f, 0.18f, 0.85f), Game.DebugSetupDemoTeam, 17);
         }
 
-        void Building(float x, float y, float w, float h, string title, string description, Color accent,
-                      System.Action onClick)
+        /// <summary>Значок наградной рекламы (×2 опыт) слева от счётчика золота.</summary>
+        void BuildRewardedAdIcon()
         {
-            var bg = UiKit.Img(Root, "Building_" + title, x, y, w, h, UiTheme.Panel);
-            UiKit.Img(bg.transform, "Accent", 0f, 0f, 12f, h, accent, false);
-            UiKit.Img(bg.transform, "Roof", 0f, 0f, w, 54f, UiTheme.Alpha(accent, 0.25f), false);
-
-            UiKit.Label(bg.transform, "Title", title, 40f, 14f, w - 80f, 46f, 30, UiTheme.Text,
-                TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.Label(bg.transform, "Desc", description, 40f, 80f, w - 80f, 140f, 22, UiTheme.Muted,
-                TextAnchor.UpperLeft);
-            UiKit.Label(bg.transform, "Open", "ОТКРЫТЬ  →", 40f, h - 68f, 300f, 40f, 24, accent,
-                TextAnchor.MiddleLeft, FontStyle.Bold);
+            var bg = UiKit.Img(Root, "RewardedAdButtonBg", 1546f, 14f, 56f, 56f,
+                new Color(0f, 0f, 0f, 0.42f));
+            Color baseColor = bg.color;
 
             var hit = bg.gameObject.AddComponent<UiInteractive>();
+            hit.Click = Ads.ShowRewardedFromIcon;
+            hit.HoverEnter = delegate { bg.color = Color.Lerp(baseColor, UiTheme.Accent, 0.35f); };
+            hit.HoverExit = delegate { bg.color = baseColor; };
+
+            Image iconImage;
+            var icon = GameArt.AdIcon;
+            if (icon != null)
+            {
+                iconImage = UiKit.ImgSprite(Root, "RewardedAdIcon", 1552f, 20f, 44f, 44f, icon, true);
+            }
+            else
+            {
+                iconImage = UiKit.Img(Root, "RewardedAdIcon", 1556f, 24f, 36f, 36f, UiTheme.Accent);
+            }
+
+            var status = UiKit.Label(Root, "RewardedAdStatus", "", 1300f, 14f, 238f, 50f, 32,
+                UiTheme.Accent, TextAnchor.MiddleRight, FontStyle.Bold);
+            var view = bg.gameObject.AddComponent<RewardedAdIcon>();
+            view.Init(iconImage, status);
+        }
+
+        /// <summary>Кнопка аккаунта: облако при авторизации, PlayerPrefs без неё.</summary>
+        void BuildAccountBadge()
+        {
+            var bg = UiKit.Img(Root, "AccountBadge", 24f, 16f, 320f, 52f,
+                new Color(0f, 0f, 0f, 0.42f));
+            var label = UiKit.Label(bg.transform, "AccountLabel", "АККАУНТ", 14f, 4f, 292f, 44f, 20,
+                UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            var view = bg.gameObject.AddComponent<AccountBadge>();
+            view.Init(bg, label);
+
+            var hit = bg.gameObject.AddComponent<UiInteractive>();
+            hit.Click = view.Click;
+            hit.HoverEnter = delegate { view.SetHovered(true); };
+            hit.HoverExit = delegate { view.SetHovered(false); };
+        }
+
+        void AddSpot(string title, float x, float y, float w, float h, Action onClick)
+        {
+            var spot = new Hotspot
+            {
+                Title = title,
+                Root = UiKit.Rect(Root, "Spot_" + title, x, y, w, h)
+            };
+
+            // Жёлтое выделение: лёгкая заливка + тонкая рамка по краям.
+            spot.Fill = UiKit.Img(spot.Root, "Fill", 0f, 0f, w, h, UiTheme.Alpha(UiTheme.Accent, 0.10f));
+            var accent = UiTheme.Alpha(UiTheme.Accent, 0.95f);
+            spot.Borders = new[]
+            {
+                UiKit.Img(spot.Root, "Top", 0f, 0f, w, 3f, accent, false),
+                UiKit.Img(spot.Root, "Bottom", 0f, h - 3f, w, 3f, accent, false),
+                UiKit.Img(spot.Root, "Left", 0f, 0f, 3f, h, accent, false),
+                UiKit.Img(spot.Root, "Right", w - 3f, 0f, 3f, h, accent, false)
+            };
+
+            var hit = spot.Root.gameObject.AddComponent<UiInteractive>();
             hit.Click = onClick;
+            hit.HoverEnter = delegate { ShowSpot(spot); };
+            hit.HoverExit = delegate { HideSpot(spot); };
+
+            SetSpotVisible(spot, false);
+            _spots.Add(spot);
+        }
+
+        void ShowSpot(Hotspot spot)
+        {
+            for (int i = 0; i < _spots.Count; i++) SetSpotVisible(_spots[i], _spots[i] == spot);
+            _hoverTitle.text = spot.Title;
+            _hoverBar.gameObject.SetActive(true);
+        }
+
+        void HideSpot(Hotspot spot)
+        {
+            SetSpotVisible(spot, false);
+            for (int i = 0; i < _spots.Count; i++)
+            {
+                if (_spots[i].Root != null && IsSpotVisible(_spots[i])) return;
+            }
+            _hoverBar.gameObject.SetActive(false);
+        }
+
+        static void SetSpotVisible(Hotspot spot, bool visible)
+        {
+            if (spot.Fill != null) spot.Fill.gameObject.SetActive(visible);
+            if (spot.Borders == null) return;
+            for (int i = 0; i < spot.Borders.Length; i++)
+            {
+                if (spot.Borders[i] != null) spot.Borders[i].gameObject.SetActive(visible);
+            }
+        }
+
+        static bool IsSpotVisible(Hotspot spot)
+        {
+            return spot.Fill != null && spot.Fill.gameObject.activeSelf;
         }
 
         public override void OnShow()
         {
             base.OnShow();
-            _progress.text = "Арена: " + Game.Profile.ArenaCleared + "/" + ArenaDatabase.Levels.Count +
-                             "   ·   команда: " +
-                             Game.Profile.TeamCount + "/5   ·   животных: " + Game.Profile.OwnedCount + "/15";
+            _hoverBar.gameObject.SetActive(false);
+            for (int i = 0; i < _spots.Count; i++) SetSpotVisible(_spots[i], false);
         }
     }
 }

@@ -12,6 +12,7 @@ namespace AnimalArena
             public Image Background;
             public Text Price;
             public Text Stats;
+            public bool Hovered;
             public UiInteractive Hit;
         }
 
@@ -53,28 +54,42 @@ namespace AnimalArena
             Color accent = def.Color;
             UiKit.Img(bg.transform, "Accent", 0f, 0f, w, 6f, def.IsUnique ? UiTheme.Unique : accent, false);
 
-            UiKit.Label(bg.transform, "Name", def.Name, 16f, 12f, w - 32f, 32f, 24, UiTheme.Text,
+            UiKit.Portrait(bg.transform, "Art", 16f, 56f, 80f, 80f, def.Id, def.Color);
+
+            UiKit.Label(bg.transform, "Name", def.Name, 106f, 10f, w - 122f, 30f, 22, UiTheme.Text,
                 TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.Label(bg.transform, "Cat", def.CategoryLabel, 16f, 44f, w - 32f, 24f, 17,
+            UiKit.Label(bg.transform, "Cat", def.CategoryLabel, 106f, 40f, w - 122f, 22f, 16,
                 def.IsUnique ? UiTheme.Unique : UiTheme.Muted, TextAnchor.MiddleLeft);
 
-            card.Stats = UiKit.Label(bg.transform, "Stats", "", 16f, 76f, w - 32f, 58f, 18, UiTheme.Muted,
+            card.Stats = UiKit.Label(bg.transform, "Stats", "", 106f, 66f, w - 122f, 66f, 16, UiTheme.Muted,
                 TextAnchor.UpperLeft);
+            card.Stats.lineSpacing = 1.05f;
 
-            card.Price = UiKit.Label(bg.transform, "Price", def.Price + " золота", 16f, h - 48f, 200f, 32f, 23,
+            card.Price = UiKit.Label(bg.transform, "Price", def.Price + " золота", 16f, h - 44f, 200f, 30f, 22,
                 UiTheme.Accent, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.Label(bg.transform, "Buy", "КУПИТЬ →", w - 136f, h - 48f, 120f, 32f, 19, UiTheme.Text,
+            UiKit.Label(bg.transform, "Buy", "КУПИТЬ →", w - 146f, h - 44f, 130f, 30f, 18, UiTheme.Text,
                 TextAnchor.MiddleRight, FontStyle.Bold);
 
             card.Hit = bg.gameObject.AddComponent<UiInteractive>();
             card.Hit.Click = delegate { Buy(card); };
             card.Hit.Enabled = delegate { return Game.Profile.Gold >= def.Price && Game.Profile.HasStorageSpace; };
+            card.Hit.HoverEnter = delegate { card.Hovered = true; ApplyCardColor(card); };
+            card.Hit.HoverExit = delegate { card.Hovered = false; ApplyCardColor(card); };
             return card;
         }
 
         void Buy(ShopCard card)
         {
             if (Game.TryBuyAnimal(card.Def)) Refresh();
+        }
+
+        void ApplyCardColor(ShopCard card)
+        {
+            bool canBuy = Game.Profile.Gold >= card.Def.Price && Game.Profile.HasStorageSpace;
+            Color baseColor = canBuy ? UiTheme.Card : Color.Lerp(UiTheme.Card, UiTheme.Bg, 0.55f);
+            card.Background.color = canBuy && card.Hovered
+                ? Color.Lerp(baseColor, UiTheme.Accent, 0.35f)
+                : baseColor;
         }
 
         public override void Refresh()
@@ -93,8 +108,7 @@ namespace AnimalArena
             for (int i = 0; i < _cards.Count; i++)
             {
                 var card = _cards[i];
-                bool canBuy = Game.Profile.Gold >= card.Def.Price && Game.Profile.HasStorageSpace;
-                card.Background.color = canBuy ? UiTheme.Card : Color.Lerp(UiTheme.Card, UiTheme.Bg, 0.55f);
+                ApplyCardColor(card);
                 card.Price.color = Game.Profile.Gold >= card.Def.Price ? UiTheme.Accent : UiTheme.Bad;
 
                 var stats = card.Def.BaseStats.Scaled(growth);

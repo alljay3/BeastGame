@@ -47,20 +47,28 @@ namespace AnimalArena
             UiKit.Img(Root, "Background", 0f, 0f, W, H, UiTheme.Bg, false);
         }
 
-        protected void RefreshGold()
+        /// <summary>Фон-локация: спрайт на весь экран + затемнение для читаемости UI.</summary>
+        protected void BuildImageBackground(Sprite sprite, float scrim = 0.45f, Color? scrimColor = null)
         {
-            if (GoldLabel != null) GoldLabel.text = "ЗОЛОТО: " + Game.Profile.Gold;
+            if (sprite != null) UiKit.ImgSprite(Root, "ArtBackground", 0f, 0f, W, H, sprite, false);
+            else UiKit.Img(Root, "Background", 0f, 0f, W, H, UiTheme.Bg, false);
+
+            UiKit.Img(Root, "Scrim", 0f, 0f, W, H, scrimColor ?? new Color(0f, 0f, 0f, scrim), false);
         }
 
-        /// <summary>Шапка экрана: заголовок, золото, кнопка «Назад».</summary>
+        protected void RefreshGold()
+        {
+            if (GoldLabel != null) GoldLabel.text = Game.Profile.Gold.ToString();
+        }
+
+        /// <summary>Прозрачная шапка экрана: заголовок, золото (иконка + сумма) и кнопка «Назад».</summary>
         protected void BuildHeader(string title)
         {
-            UiKit.Img(Root, "Header", 0f, 0f, W, 104f, UiTheme.Panel, false);
-            UiKit.Img(Root, "HeaderLine", 0f, 102f, W, 3f, UiTheme.Accent, false);
-            UiKit.Label(Root, "HeaderTitle", title, 48f, 18f, 1100f, 64f, 36, UiTheme.Text,
+            var titleLabel = UiKit.Label(Root, "HeaderTitle", title, 48f, 18f, 1100f, 64f, 36, UiTheme.Text,
                 TextAnchor.MiddleLeft, FontStyle.Bold);
-            GoldLabel = UiKit.Label(Root, "Gold", "ЗОЛОТО: 0", 1180f, 24f, 380f, 56f, 30,
-                UiTheme.Accent, TextAnchor.MiddleRight, FontStyle.Bold);
+            UiKit.AddShadow(titleLabel);
+
+            GoldLabel = UiKit.GoldCounter(Root, "Gold", 1580f, 24f, 44f, 30);
             Game.MakeButton(Root, "НАЗАД", 1600f, 24f, 240f, 56f, UiTheme.PanelAlt, Game.ShowCity);
         }
     }

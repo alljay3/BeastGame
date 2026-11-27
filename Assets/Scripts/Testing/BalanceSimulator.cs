@@ -374,13 +374,8 @@ namespace AnimalArena
                     ShopAndPrepare(profile, strategy, buyOrder, ref bought, result, guard);
                     if (profile.TeamAliveCount == 0)
                     {
-                        // Все выбыли (например, победили ценой всей команды) — платное лечение.
-                        int healCost = profile.RestHealCost;
-                        if (profile.Gold >= healCost)
-                        {
-                            profile.Gold -= healCost;
-                            profile.RestoreTeamFully();
-                        }
+                        // Страховка от софтлока: победа ценой всей команды — поднимаем отряд.
+                        profile.RestoreTeamFully();
                     }
                     if (profile.TeamAliveCount == 0)
                     {

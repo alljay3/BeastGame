@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace AnimalArena
 {
-    /// <summary>Палитра грейбокс-прототипа.</summary>
+    /// <summary>Палитра интерфейса.</summary>
     public static class UiTheme
     {
         public static readonly Color Bg = Hex("#10141B");

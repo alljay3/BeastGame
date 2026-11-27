@@ -18,10 +18,13 @@ namespace AnimalArena
 
         Image _frame;
         Image _body;
+        Image _art;
         Text _name;
         Text _info;
         Text _empty;
         AnimalInstance _animal;
+        bool _hovered;
+        Color _frameColor = UiTheme.Locked;
 
         public static AnimalSlotView Create(FarmScreen screen, RectTransform parent, SlotKind kind, int index,
                                            float x, float y, float size)
@@ -41,9 +44,12 @@ namespace AnimalArena
             view._body.color = UiTheme.BgSoft;
             view._body.raycastTarget = false;
 
-            view._name = UiKit.Label(root, "Name", "", 8f, 12f, size - 16f, 44f, 15, UiTheme.Text,
+            view._art = UiKit.ImgSprite(root, "Art", 26f, 27f, size - 52f, size - 52f, null);
+            view._art.gameObject.SetActive(false);
+
+            view._name = UiKit.Label(root, "Name", "", 4f, 4f, size - 8f, 22f, 12, UiTheme.Text,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
-            view._info = UiKit.Label(root, "Info", "", 6f, size - 44f, size - 12f, 36f, 13, UiTheme.Text,
+            view._info = UiKit.Label(root, "Info", "", 4f, size - 24f, size - 8f, 20f, 12, UiTheme.Text,
                 TextAnchor.MiddleCenter);
             view._empty = UiKit.Label(root, "Empty", "+", 6f, 0f, size - 12f, size, 38, UiTheme.Locked,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -52,7 +58,14 @@ namespace AnimalArena
             hit.Click = delegate { screen.SelectSlot(view); };
             hit.Draggable = view;
             hit.DropTarget = view;
+            hit.HoverEnter = delegate { view._hovered = true; view.ApplyFrame(); };
+            hit.HoverExit = delegate { view._hovered = false; view.ApplyFrame(); };
             return view;
+        }
+
+        void ApplyFrame()
+        {
+            _frame.color = _hovered ? UiTheme.Accent : _frameColor;
         }
 
         public void Refresh(AnimalInstance animal, bool selected, bool locked = false)
@@ -63,10 +76,11 @@ namespace AnimalArena
 
             _name.gameObject.SetActive(has);
             _info.gameObject.SetActive(has);
+            _art.gameObject.SetActive(false);
 
             if (locked)
             {
-                _frame.color = UiTheme.Locked;
+                _frameColor = UiTheme.Locked;
                 _body.color = UiTheme.Hex("#14181F");
                 _empty.gameObject.SetActive(true);
                 _empty.color = UiTheme.Muted;
@@ -74,49 +88,62 @@ namespace AnimalArena
                 _empty.text = "<color=#8695A8><b>ЗАКРЫТО</b></color>\n<color=#5C6675>СТОЙЛО</color>";
                 _name.gameObject.SetActive(false);
                 _info.gameObject.SetActive(false);
+                ApplyFrame();
                 return;
             }
 
             if (reservedEmpty)
             {
                 // Красная рамка = зарезервировано под уникального, но он ещё не получен.
-                _frame.color = selected ? UiTheme.Accent : UiTheme.ReservedFrame;
+                _frameColor = selected ? UiTheme.Accent : UiTheme.ReservedFrame;
                 _body.color = UiTheme.ReservedBody;
                 _empty.gameObject.SetActive(true);
                 _empty.color = UiTheme.ReservedText;
                 _empty.fontSize = 14;
                 _empty.text = "<color=#E05A55><b>" + UniqueName() + "</b></color>\n" +
                               "<color=#8695A8>" + UniqueHint() + "</color>";
+                _name.gameObject.SetActive(false);
+                _info.gameObject.SetActive(false);
+                ApplyFrame();
                 return;
             }
 
             _empty.gameObject.SetActive(!has);
 
-            Color frameColor;
-            if (selected) frameColor = UiTheme.Accent;
-            else if (!has) frameColor = UiTheme.Locked;
-            else if (animal.Def.IsUnique) frameColor = UiTheme.Unique;
-            else frameColor = UiTheme.Alpha(animal.Def.Color, 0.9f);
-
-            _frame.color = frameColor;
             if (!has)
             {
+                _frameColor = UiTheme.Locked;
                 _body.color = UiTheme.BgSoft;
                 _empty.text = "+";
                 _empty.color = UiTheme.Locked;
                 _empty.fontSize = 38;
+                ApplyFrame();
                 return;
             }
+
+            _frameColor = selected ? UiTheme.Accent
+                : animal.Def.IsUnique ? UiTheme.Unique
+                : UiTheme.Alpha(animal.Def.Color, 0.9f);
 
             Color bodyColor = Color.Lerp(animal.Def.Color, UiTheme.Bg, 0.18f);
             if (animal.Def.IsUnique) bodyColor = Color.Lerp(UiTheme.Unique, UiTheme.Bg, 0.62f);
             if (!animal.IsAlive) bodyColor = Color.Lerp(UiTheme.Bad, UiTheme.Bg, 0.6f);
             _body.color = bodyColor;
 
+            var sprite = GameArt.Animal(animal.Def.Id);
+            if (sprite != null)
+            {
+                _art.sprite = sprite;
+                _art.gameObject.SetActive(true);
+                _art.color = animal.IsAlive ? Color.white : new Color(1f, 1f, 1f, 0.45f);
+            }
+
             _name.text = animal.Def.Name;
             _info.text = "ур." + animal.Level + (animal.IsAlive
                 ? "  " + Mathf.CeilToInt(animal.CurrentHP) + "/" + Mathf.RoundToInt(animal.Stats.health)
                 : "  мёртв");
+
+            ApplyFrame();
         }
 
         string UniqueName()

@@ -16,16 +16,12 @@ namespace AnimalArena
         }
 
         readonly List<LevelCard> _cards = new List<LevelCard>();
-        Text _progress;
 
         protected override void Build()
         {
             int total = ArenaDatabase.Levels.Count;
-            BuildBackground();
+            BuildImageBackground(GameArt.Arena, 0.62f);
             BuildHeader("АРЕНА · " + total + " УРОВНЕЙ");
-
-            _progress = UiKit.Label(Root, "Progress", "", 60f, 110f, 1400f, 32f, 21, UiTheme.Muted,
-                TextAnchor.MiddleLeft);
 
             const float cardW = 340f;
             const float cardH = 180f;
@@ -47,14 +43,11 @@ namespace AnimalArena
             UiKit.Label(info.transform, "Title", "КАК РАБОТАЕТ АРЕНА", 28f, 16f, 800f, 32f, 23,
                 UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.Label(info.transform, "Tip",
-                "• Уровень — это серия боёв. Внутри серии HP животных сохраняется.\n" +
-                "• Ветеринарная станция на Ферме лечит после каждого боя серии (10% макс. HP за уровень).\n" +
-                "• После победы в серии команда полностью исцеляется, открывается следующий уровень.\n" +
-                "• Пройденные уровни можно перепроходить для опыта и золота; награда как за первый проход.\n" +
-                "• Поражение в серии: команда исцеляется, серия сбрасывается — прокачай команду в Подполье.\n" +
-                "• На уровнях 5, 10 и 15 в составе врага есть уникальные животные. За первое прохождение\n" +
-                "  этих уровней уникальные достаются тебе (5 — Тень-Кот, 10 — Черепаха и Мамонт, 15 — Кракен).\n" +
-                "• Уровень врагов подтягивается к средней команде (не выше таблицы) — гринд не обнуляет сложность.",
+                "• Уровень — это серия боёв. Внутри серии здоровье животных сохраняется.\n" +
+                "• Ветеринарная станция на Ферме лечит между боями серии (10% макс. здоровья за уровень).\n" +
+                "• После победы в серии команда полностью исцеляется и открывается следующий уровень.\n" +
+                "• Пройденные уровни можно перепроходить для опыта и золота.\n" +
+                "• Победа на 5, 10 и 15 уровнях открывает уникальное животное.",
                 28f, 58f, 1716f, 190f, 19, UiTheme.Muted, TextAnchor.UpperLeft);
         }
 
@@ -85,11 +78,6 @@ namespace AnimalArena
         {
             base.Refresh();
 
-            int total = ArenaDatabase.Levels.Count;
-            _progress.text = "Пройдено уровней: " + Game.Profile.ArenaCleared + "/" + total +
-                             "   ·   в команде: " + Game.Profile.TeamAliveCount + "/" + Game.Profile.TeamCount +
-                             " боеспособных";
-
             for (int i = 0; i < _cards.Count; i++)
             {
                 var card = _cards[i];
@@ -116,7 +104,7 @@ namespace AnimalArena
                     card.Background.color = Color.Lerp(UiTheme.Card, UiTheme.Bg, 0.55f);
                 }
 
-                card.Hit.Enabled = delegate { return unlocked && Game.Profile.TeamAliveCount > 0; };
+                card.Hit.Enabled = delegate { return unlocked; };
             }
         }
     }

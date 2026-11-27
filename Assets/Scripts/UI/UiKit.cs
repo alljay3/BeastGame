@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace AnimalArena
 {
-    /// <summary>Кнопка-грейбокс: фон + подпись + обработчик.</summary>
+    /// <summary>Кнопка UI: фон + подпись + обработчик и жёлтая подсветка при наведении.</summary>
     public class UiButtonView
     {
         public Image Background;
@@ -22,19 +22,43 @@ namespace AnimalArena
             _baseColor = background.color;
             _baseFontSize = caption.fontSize;
             Hit.Enabled = () => Interactable;
+            Hit.HoverEnter = delegate { SetHovered(true); };
+            Hit.HoverExit = delegate { SetHovered(false); };
+        }
+
+        bool _hovered;
+
+        void SetHovered(bool hovered)
+        {
+            _hovered = hovered;
+            ApplyColors();
+        }
+
+        void ApplyColors()
+        {
+            if (!Interactable)
+            {
+                Background.color = Color.Lerp(_baseColor, UiTheme.Bg, 0.55f);
+                Caption.color = UiTheme.Muted;
+                return;
+            }
+
+            Background.color = _hovered
+                ? Color.Lerp(_baseColor, UiTheme.Accent, 0.5f)
+                : _baseColor;
+            Caption.color = UiTheme.Text;
         }
 
         public void SetInteractable(bool value)
         {
             Interactable = value;
-            Background.color = value ? _baseColor : Color.Lerp(_baseColor, UiTheme.Bg, 0.55f);
-            Caption.color = value ? UiTheme.Text : UiTheme.Muted;
+            ApplyColors();
         }
 
         public void SetColor(Color color)
         {
             _baseColor = color;
-            Background.color = Interactable ? color : Color.Lerp(color, UiTheme.Bg, 0.55f);
+            ApplyColors();
         }
 
         public void SetCaption(string text)
@@ -205,6 +229,30 @@ namespace AnimalArena
             return img;
         }
 
+        /// <summary>Картинка-спрайт (без рамок, с сохранением пропорций).</summary>
+        public static Image ImgSprite(Transform parent, string name, float x, float y, float w, float h,
+                                     Sprite sprite, bool preserveAspect = true)
+        {
+            var rt = Rect(parent, name, x, y, w, h);
+            var img = rt.gameObject.AddComponent<Image>();
+            img.sprite = sprite;
+            img.type = Image.Type.Simple;
+            img.preserveAspect = preserveAspect;
+            img.raycastTarget = false;
+            img.color = Color.white;
+            return img;
+        }
+
+        /// <summary>Портрет животного: цветная подложка + спрайт, если он есть.</summary>
+        public static Image Portrait(Transform parent, string name, float x, float y, float w, float h,
+                                     string animalId, Color fallbackColor)
+        {
+            UiKit.Img(parent, name + "Bg", x, y, w, h, Color.Lerp(fallbackColor, UiTheme.Bg, 0.45f));
+            var sprite = GameArt.Animal(animalId);
+            if (sprite == null) return null;
+            return ImgSprite(parent, name, x, y, w, h, sprite, true);
+        }
+
         public static Image CircleImg(Transform parent, string name, float x, float y, float size, Color color)
         {
             var rt = Rect(parent, name, x, y, size, size);
@@ -231,6 +279,35 @@ namespace AnimalArena
             label.raycastTarget = false;
             label.supportRichText = true;
             return label;
+        }
+
+        /// <summary>Тёмная тень под текстом — чтобы надпись читалась поверх любого фона.</summary>
+        public static void AddShadow(Text label, float alpha = 0.85f)
+        {
+            if (label == null) return;
+            var shadow = label.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, alpha);
+            shadow.effectDistance = new Vector2(1.5f, -1.5f);
+        }
+
+        /// <summary>Золото в шапке: иконка + сумма. Возвращает текст суммы для обновления.</summary>
+        public static Text GoldCounter(Transform parent, string name, float right, float top, float height, int fontSize = 30)
+        {
+            const float gap = 8f;
+            const float textWidth = 220f;
+            Sprite icon = GameArt.Gold;
+            float textX = right - textWidth;
+
+            if (icon != null)
+            {
+                float iconX = right - textWidth - (height + gap);
+                ImgSprite(parent, name + "Icon", iconX, top, height, height, icon, true);
+            }
+
+            var value = Label(parent, name, "0", textX, top, textWidth, height, fontSize,
+                UiTheme.Accent, TextAnchor.MiddleLeft, FontStyle.Bold);
+            AddShadow(value);
+            return value;
         }
 
         /// <summary>Полоска: возвращает заливку (fillAmount).</summary>

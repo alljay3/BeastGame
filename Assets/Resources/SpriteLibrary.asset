@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 114510428d9fddb4b92b9a281e5a8b65, type: 3}
+  m_Name: SpriteLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::AnimalArena.SpriteLibrary
+  animalIds:
+  - ancient_turtle
+  - armadillo
+  - bear
+  - beaver
+  - cheetah
+  - eel
+  - elephant
+  - frog
+  - gorilla
+  - kraken
+  - lynx
+  - mammoth
+  - panther
+  - porcupine
+  - puma
+  - rhino
+  - salamander
+  - shadow_cat
+  - snake
+  - turtle
+  animalSprites:
+  - {fileID: 21300000, guid: b68edc0fa6a49e144b3c8b7ad4e6ad88, type: 3}
+  - {fileID: 21300000, guid: 140b515345c95cc41a0aeae1bd05b6ed, type: 3}
+  - {fileID: 21300000, guid: 7217d81679141444d9b1fc95f4e70507, type: 3}
+  - {fileID: 21300000, guid: 107a6eee2dac40d41971f68bd2416e55, type: 3}
+  - {fileID: 21300000, guid: 5af74d026eb7b764c870ebdd063bce0f, type: 3}
+  - {fileID: 21300000, guid: dc843744fbef7584ab2bb83bfa580cef, type: 3}
+  - {fileID: 21300000, guid: ae30d4e4647444a42b417f711f61ed19, type: 3}
+  - {fileID: 21300000, guid: 5d888040951e1c24db2db1a4ca757afd, type: 3}
+  - {fileID: 21300000, guid: b123474e625df2447b29d100af70b095, type: 3}
+  - {fileID: 21300000, guid: 8f5ff646c9d944f44852ceac8a2b9b93, type: 3}
+  - {fileID: 21300000, guid: 5bc12dcc38f6f304185e0fdff9edf5f6, type: 3}
+  - {fileID: 21300000, guid: 9b216a38a09922f4bbdfa5c92a122592, type: 3}
+  - {fileID: 21300000, guid: 574a3685d14255d41a5e34673c3b6b41, type: 3}
+  - {fileID: 21300000, guid: 472d3703dc47e7446a3d4f117a7aeff4, type: 3}
+  - {fileID: 21300000, guid: 9de647e51e2f92a45a37792b8985d18f, type: 3}
+  - {fileID: 21300000, guid: b0a1da1935969dc4f9297480df53b50f, type: 3}
+  - {fileID: 21300000, guid: 56d9c39080550a44ca03c886079830ac, type: 3}
+  - {fileID: 21300000, guid: 7e0731109906009459870890f6d2997b, type: 3}
+  - {fileID: 21300000, guid: b956c8276ddf5134d801c0fe5a063ccb, type: 3}
+  - {fileID: 21300000, guid: 3d0c00f74b4992642a18e7b93c18eafe, type: 3}
+  village: {fileID: 21300000, guid: 8b150a8d74f85a645b1a4eba9d47c7cf, type: 3}
+  arena: {fileID: 21300000, guid: 6c98cf9ebfec2fa40940a1cecb12700c, type: 3}
+  gold: {fileID: 21300000, guid: acc0c809f0ef20d47b50a38829fbdd7b, type: 3}
+  adIcon: {fileID: 21300000, guid: b68d488e5a863c144b6b2f57fa7e2dcb, type: 3}
+  buildingSprites:
+  - {fileID: 21300000, guid: 03e204ad83841f341a3072da09d99241, type: 3}
+  - {fileID: 21300000, guid: 8e730f2c42e3d524ea27b1eff4a5a1fb, type: 3}
+  - {fileID: 21300000, guid: 2e627d37f70a0354699f272de99d1772, type: 3}
+  - {fileID: 21300000, guid: 5b09738ca94e34d479fe203481a2f21f, type: 3}

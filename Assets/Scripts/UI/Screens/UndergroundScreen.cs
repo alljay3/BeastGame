@@ -19,12 +19,13 @@ namespace AnimalArena
 
         protected override void Build()
         {
-            BuildBackground();
+            BuildImageBackground(GameArt.Arena, 0.55f, new Color(0.20f, 0.03f, 0.04f, 0.58f));
             BuildHeader("ПОДПОЛЬНЫЕ БОИ");
 
+            UiKit.Img(Root, "SubBg", 48f, 112f, 1320f, 38f, new Color(0f, 0f, 0f, 0.38f));
             UiKit.Label(Root, "Sub",
                 "Один бой без серии. Противник собирается случайно из всех 20 животных.",
-                60f, 116f, 1600f, 34f, 21, UiTheme.Muted, TextAnchor.MiddleLeft);
+                60f, 116f, 1600f, 34f, 21, UiTheme.Text, TextAnchor.MiddleLeft);
 
             string[] names = { "ПРОСТОЙ", "СРЕДНИЙ", "СИЛЬНЫЙ" };
             string[] subs = { "противник слабее тебя", "равный бой", "противник сильнее" };
