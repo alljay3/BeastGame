@@ -327,7 +327,8 @@ namespace AnimalArena
 
             p.Gold = Mathf.Max(0, data.gold);
             p.VetLevel = Mathf.Clamp(data.vetLevel, 0, FarmBuildingInfo.MaxLevel);
-            p.StableLevel = Mathf.Clamp(data.stableLevel, 0, FarmBuildingInfo.MaxLevel);
+            // Стойло всегда доступно с 1-го уровня, в том числе для старых сохранений.
+            p.StableLevel = Mathf.Clamp(data.stableLevel, 1, FarmBuildingInfo.MaxLevel);
             p.SchoolLevel = Mathf.Clamp(data.schoolLevel, 0, FarmBuildingInfo.MaxLevel);
             p.KennelLevel = Mathf.Clamp(data.kennelLevel, 0, FarmBuildingInfo.MaxLevel);
             p.ArenaCleared = Mathf.Max(0, data.arenaCleared);

@@ -61,7 +61,7 @@ namespace AnimalArena
                 UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             if (BattleMath.IsUniqueArenaLevel(level.Index))
             {
-                UiKit.Label(bg.transform, "Unique", "★ УНИКАЛЬНЫЙ", w - 154f, 12f, 136f, 24f, 13,
+                UiKit.Label(bg.transform, "Unique", "◆ УНИКАЛЬНЫЙ", w - 154f, 12f, 136f, 24f, 13,
                     UiTheme.Unique, TextAnchor.MiddleRight, FontStyle.Bold);
             }
             card.Summary = UiKit.Label(bg.transform, "Summary", level.Summary, 18f, 44f, w - 36f, 72f, 16,

@@ -34,7 +34,7 @@ namespace AnimalArena
         protected override void Build()
         {
             BuildBackground();
-            BuildHeader("ФЕРМА · ИНВЕНТАРЬ, ЗДАНИЯ И КОМАНДА");
+            BuildHeader("ФЕРМА");
 
             // --- Инвентарь ---
             var inventory = UiKit.Img(Root, "Inventory", 60f, 136f, 800f, 340f, UiTheme.Panel);
@@ -81,12 +81,12 @@ namespace AnimalArena
             }
 
             // --- Детали животного ---
-            var details = UiKit.Img(Root, "Details", 900f, 136f, 960f, 470f, UiTheme.Panel);
+            var details = UiKit.Img(Root, "Details", 900f, 136f, 960f, 440f, UiTheme.Panel);
             _detailsTitle = UiKit.Label(details.transform, "Name", "—", 24f, 16f, 620f, 40f, 30,
                 UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            _detailsBody = UiKit.Label(details.transform, "Body", "", 24f, 62f, 908f, 392f, 18,
+            _detailsBody = UiKit.Label(details.transform, "Body", "", 24f, 62f, 908f, 360f, 17,
                 UiTheme.Text, TextAnchor.UpperLeft);
-            _detailsBody.lineSpacing = 1.02f;
+            _detailsBody.lineSpacing = 0.84f;
 
             _sellButton = UiKit.Button(details.transform, "ПРОДАТЬ", 700f, 14f, 236f, 44f,
                 UiTheme.Alpha(UiTheme.Bad, 0.7f), SellSelected, 18);
@@ -103,15 +103,7 @@ namespace AnimalArena
             // --- Футер ---
             UiKit.Label(Root, "Footer",
                 "Команда полностью исцеляется после серии. Ветеринар лечит между боями серии.",
-                60f, 890f, 1580f, 34f, 18, UiTheme.Muted, TextAnchor.MiddleLeft);
-
-            UiKit.Button(Root, "СБРОСИТЬ ПРОГРЕСС", 1660f, 886f, 220f, 44f,
-                UiTheme.Alpha(UiTheme.Bad, 0.65f), delegate
-                {
-                    Game.ResetProgress();
-                    _selected = null;
-                    Refresh();
-                }, 14);
+                60f, 890f, 1800f, 34f, 18, UiTheme.Muted, TextAnchor.MiddleLeft);
         }
 
         BuildingCard BuildBuildingCard(FarmBuilding type, float x, float y, float w, float h)
@@ -340,7 +332,7 @@ namespace AnimalArena
         string BuildEmptyDetails()
         {
             return "<color=#8695A8>Выбери животное в инвентаре или в команде.\n\n" +
-                   "Стойло открывает боевые слоты: без него отряд равен 0. " +
+                   "Стойло даёт боевые слоты: 1 на старте и +1 за каждый уровень. " +
                    "Питомник продаёт животных сразу прокачанными, Школа даёт +10…50% опыта, " +
                    "Ветеринар лечит после боёв.\n\n" +
                    "Продажа: 50% базовой цены за уровень, начиная с уровня получения.</color>";

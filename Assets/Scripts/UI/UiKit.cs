@@ -74,22 +74,47 @@ namespace AnimalArena
     public static class UiKit
     {
         static Font _font;
+        static Font _fontBold;
         static Sprite _white;
         static Sprite _rounded;
         static Sprite _circle;
+        static Sprite _letterbox;
 
+        /// <summary>Кастомный шрифт игры (Science Gothic Condensed).</summary>
         public static Font Font
         {
             get
             {
-                if (_font == null)
-                {
-                    _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                    if (_font == null) _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-                    if (_font == null) _font = Font.CreateDynamicFontFromOSFont("Arial", 24);
-                }
+                if (_font == null) _font = LoadGameFont("Fonts/ScienceGothic-Regular");
                 return _font;
             }
+        }
+
+        /// <summary>Жирное начертание того же шрифта.</summary>
+        public static Font BoldFont
+        {
+            get
+            {
+                if (_fontBold == null) _fontBold = LoadGameFont("Fonts/ScienceGothic-SemiBold");
+                return _fontBold;
+            }
+        }
+
+        static Font LoadGameFont(string resource)
+        {
+            var font = Resources.Load<Font>(resource);
+            if (font != null) return font;
+
+            // Страховка: если ассет шрифта ещё не импортирован, игра остаётся рабочей.
+            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            if (font == null) font = Font.CreateDynamicFontFromOSFont("Arial", 24);
+            return font;
+        }
+
+        static Font FontFor(FontStyle style)
+        {
+            return style == FontStyle.Bold || style == FontStyle.BoldAndItalic ? BoldFont : Font;
         }
 
         public static Sprite White
@@ -125,6 +150,35 @@ namespace AnimalArena
                 if (_circle == null) _circle = BuildCircle(64);
                 return _circle;
             }
+        }
+
+        /// <summary>Вертикальный градиент зелени для полос по краям нестандартных экранов.</summary>
+        public static Sprite LetterboxGradient
+        {
+            get
+            {
+                if (_letterbox == null)
+                    _letterbox = BuildVerticalGradient(UiTheme.LetterboxTop, UiTheme.LetterboxBottom, 256);
+                return _letterbox;
+            }
+        }
+
+        static Sprite BuildVerticalGradient(Color top, Color bottom, int height)
+        {
+            var tex = new Texture2D(2, height, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            var pixels = new Color32[2 * height];
+            for (int y = 0; y < height; y++)
+            {
+                Color color = Color.Lerp(bottom, top, y / (float)(height - 1));
+                var pixel = (Color32)color;
+                pixels[y * 2] = pixel;
+                pixels[y * 2 + 1] = pixel;
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, 2, height), new Vector2(0.5f, 0.5f), 100f);
         }
 
         static Sprite BuildRounded(int size, float radius, int border)
@@ -268,26 +322,47 @@ namespace AnimalArena
         {
             var rt = Rect(parent, name, x, y, w, h);
             var label = rt.gameObject.AddComponent<Text>();
-            label.font = Font;
+            label.font = FontFor(style);
             label.text = text;
             label.fontSize = size;
             label.color = color;
             label.alignment = anchor;
-            label.fontStyle = style;
+            label.fontStyle = FontStyle.Normal;
             label.horizontalOverflow = HorizontalWrapMode.Wrap;
             label.verticalOverflow = VerticalWrapMode.Overflow;
+            label.lineSpacing = 0.82f; // компенсирует высокий line-height Science Gothic
             label.raycastTarget = false;
             label.supportRichText = true;
+            AddOutline(label, size);
             return label;
+        }
+
+        /// <summary>Чёрная обводка — читаемость текста на любом фоне.</summary>
+        public static void AddOutline(Text label, float fontSize = 0f)
+        {
+            if (label == null) return;
+            var outline = label.GetComponent<Outline>();
+            if (outline == null) outline = label.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0f, 0f, 0f, 0.92f);
+            float distance = fontSize > 0f ? Mathf.Clamp(fontSize * 0.075f, 1f, 2.4f) : 1.5f;
+            outline.effectDistance = new Vector2(distance, -distance);
+            outline.useGraphicAlpha = true;
         }
 
         /// <summary>Тёмная тень под текстом — чтобы надпись читалась поверх любого фона.</summary>
         public static void AddShadow(Text label, float alpha = 0.85f)
         {
             if (label == null) return;
-            var shadow = label.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0f, 0f, 0f, alpha);
-            shadow.effectDistance = new Vector2(1.5f, -1.5f);
+            AddOutline(label, label.fontSize);
+        }
+
+        /// <summary>Разрешает тексту автоматически уменьшиться, чтобы гарантированно влезть в рамку.</summary>
+        public static void AllowShrink(Text label, int minSize = 10)
+        {
+            if (label == null) return;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = minSize;
+            label.resizeTextMaxSize = label.fontSize;
         }
 
         /// <summary>Золото в шапке: иконка + сумма. Возвращает текст суммы для обновления.</summary>
@@ -339,6 +414,7 @@ namespace AnimalArena
             var img = Img(parent, "Button_" + caption, x, y, w, h, background, rounded);
             var label = Label(img.transform, "Caption", caption, 10f, 4f, w - 20f, h - 8f, fontSize,
                 textColor ?? UiTheme.Text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            AllowShrink(label, Mathf.Max(10, fontSize / 2));
             var hit = img.gameObject.AddComponent<UiInteractive>();
             hit.Click = onClick;
             return new UiButtonView(img, label, hit);

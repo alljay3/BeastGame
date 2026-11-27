@@ -63,7 +63,7 @@ namespace AnimalArena
 
             card.Stats = UiKit.Label(bg.transform, "Stats", "", 106f, 66f, w - 122f, 66f, 16, UiTheme.Muted,
                 TextAnchor.UpperLeft);
-            card.Stats.lineSpacing = 1.05f;
+            card.Stats.lineSpacing = 0.86f;
 
             card.Price = UiKit.Label(bg.transform, "Price", def.Price + " золота", 16f, h - 44f, 200f, 30f, 22,
                 UiTheme.Accent, TextAnchor.MiddleLeft, FontStyle.Bold);

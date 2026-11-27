@@ -26,6 +26,10 @@ namespace AnimalArena
         public static readonly Color ReservedBody = Hex("#33181B");
         public static readonly Color ReservedText = Hex("#E8797A");
 
+        // Полосы по краям экрана для нестандартных пропорций — в тон зелени города.
+        public static readonly Color LetterboxTop = Hex("#6B8A1B");
+        public static readonly Color LetterboxBottom = Hex("#3C5509");
+
         public static Color Hex(string hex)
         {
             Color color;

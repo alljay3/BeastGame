@@ -181,9 +181,9 @@ namespace AnimalArena
                     UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
                 view.DefendBadge = UiKit.Label(rt, "Defend", "ЗАЩ", TokenW - 60f, 2f, 52f, 18f, 11,
                     UiTheme.Defend, TextAnchor.MiddleRight, FontStyle.Bold);
-                view.Level = UiKit.Label(rt, "Level", "ур. " + unit.Instance.Level, 8f, 20f, 66f, 14f, 11,
+                view.Level = UiKit.Label(rt, "Level", "ур. " + unit.Instance.Level, 8f, 20f, 88f, 14f, 11,
                     UiTheme.Alpha(UiTheme.Text, 0.82f), TextAnchor.MiddleLeft);
-                view.HpText = UiKit.Label(rt, "HpText", "", 76f, 20f, TokenW - 86f, 14f, 11, UiTheme.Text,
+                view.HpText = UiKit.Label(rt, "HpText", "", 100f, 20f, TokenW - 110f, 14f, 11, UiTheme.Text,
                     TextAnchor.MiddleRight);
                 view.Hp = UiKit.Bar(rt, "HpBar", 10f, 34f, TokenW - 20f, 8f, UiTheme.Alpha(UiTheme.Bg, 0.85f),
                     unit.Side == BattleSide.Player ? UiTheme.HpBar : UiTheme.Bad);
@@ -306,7 +306,7 @@ namespace AnimalArena
 
             var body = UiKit.Label(panel.transform, "Body", AnimalCardText.Build(view.Unit.Instance, false),
                 20f, 76f, cardW - 40f, 294f, 14, UiTheme.Text, TextAnchor.UpperLeft);
-            body.lineSpacing = 1.0f;
+            body.lineSpacing = 0.84f;
 
             UiKit.Label(panel.transform, "CloseHint", "Клик вне карточки или ESC — закрыть",
                 20f, 374f, cardW - 40f, 18f, 12, UiTheme.Muted, TextAnchor.MiddleLeft);

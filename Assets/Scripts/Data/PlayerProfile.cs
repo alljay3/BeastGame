@@ -43,7 +43,7 @@ namespace AnimalArena
         public readonly AnimalInstance[] Team = new AnimalInstance[GameConfig.TeamSlots];
         public readonly AnimalInstance[] UniqueSlots = new AnimalInstance[UniqueOrder.Length];
         public int VetLevel; // 0..5
-        public int StableLevel; // 0..5 — размер отряда
+        public int StableLevel = 1; // 0..5 — размер отряда; стойло доступно сразу с 1-го уровня
         public int SchoolLevel; // 0..5 — бонус к опыту
         public int KennelLevel; // 0..5 — уровень покупаемых животных
         public int ArenaCleared; // сколько уровней Арены пройдено
@@ -412,7 +412,7 @@ namespace AnimalArena
             for (int i = 0; i < Team.Length; i++) Team[i] = null;
             for (int i = 0; i < UniqueSlots.Length; i++) UniqueSlots[i] = null;
             VetLevel = 0;
-            StableLevel = 0;
+            StableLevel = 1;
             SchoolLevel = 0;
             KennelLevel = 0;
             ArenaCleared = 0;

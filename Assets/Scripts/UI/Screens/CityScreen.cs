@@ -28,7 +28,6 @@ namespace AnimalArena
 
             // Прозрачная верхняя панель: без названия игры, только золото (иконка + сумма).
             GoldLabel = UiKit.GoldCounter(Root, "Gold", 1880f, 20f, 44f, 30);
-            BuildAccountBadge();
             BuildRewardedAdIcon();
 
             // Здания на картинке: амбар = ферма, лавка = магазин, яма = подполье, камень = арена.
@@ -50,15 +49,13 @@ namespace AnimalArena
             _hoverTitle = UiKit.Label(_hoverBar, "HoverTitle", "", 20f, 8f, 760f, 54f, 30, UiTheme.Accent,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
             _hoverBar.gameObject.SetActive(false);
-
-            Game.MakeButton(Root, "ДЕМО-КОМАНДА", 1620f, 984f, 250f, 58f,
-                new Color(0.12f, 0.14f, 0.18f, 0.85f), Game.DebugSetupDemoTeam, 17);
         }
 
         /// <summary>Значок наградной рекламы (×2 опыт) слева от счётчика золота.</summary>
         void BuildRewardedAdIcon()
         {
-            var bg = UiKit.Img(Root, "RewardedAdButtonBg", 1546f, 14f, 56f, 56f,
+            // Крупный значок рекламы в освободившемся левом верхнем углу.
+            var bg = UiKit.Img(Root, "RewardedAdButtonBg", 24f, 16f, 112f, 112f,
                 new Color(0f, 0f, 0f, 0.42f));
             Color baseColor = bg.color;
 
@@ -71,34 +68,17 @@ namespace AnimalArena
             var icon = GameArt.AdIcon;
             if (icon != null)
             {
-                iconImage = UiKit.ImgSprite(Root, "RewardedAdIcon", 1552f, 20f, 44f, 44f, icon, true);
+                iconImage = UiKit.ImgSprite(Root, "RewardedAdIcon", 32f, 24f, 88f, 88f, icon, true);
             }
             else
             {
-                iconImage = UiKit.Img(Root, "RewardedAdIcon", 1556f, 24f, 36f, 36f, UiTheme.Accent);
+                iconImage = UiKit.Img(Root, "RewardedAdIcon", 38f, 30f, 80f, 80f, UiTheme.Accent);
             }
 
-            var status = UiKit.Label(Root, "RewardedAdStatus", "", 1300f, 14f, 238f, 50f, 32,
-                UiTheme.Accent, TextAnchor.MiddleRight, FontStyle.Bold);
+            var status = UiKit.Label(Root, "RewardedAdStatus", "", 148f, 16f, 280f, 112f, 34,
+                UiTheme.Accent, TextAnchor.MiddleLeft, FontStyle.Bold);
             var view = bg.gameObject.AddComponent<RewardedAdIcon>();
             view.Init(iconImage, status);
-        }
-
-        /// <summary>Кнопка аккаунта: облако при авторизации, PlayerPrefs без неё.</summary>
-        void BuildAccountBadge()
-        {
-            var bg = UiKit.Img(Root, "AccountBadge", 24f, 16f, 320f, 52f,
-                new Color(0f, 0f, 0f, 0.42f));
-            var label = UiKit.Label(bg.transform, "AccountLabel", "АККАУНТ", 14f, 4f, 292f, 44f, 20,
-                UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-
-            var view = bg.gameObject.AddComponent<AccountBadge>();
-            view.Init(bg, label);
-
-            var hit = bg.gameObject.AddComponent<UiInteractive>();
-            hit.Click = view.Click;
-            hit.HoverEnter = delegate { view.SetHovered(true); };
-            hit.HoverExit = delegate { view.SetHovered(false); };
         }
 
         void AddSpot(string title, float x, float y, float w, float h, Action onClick)

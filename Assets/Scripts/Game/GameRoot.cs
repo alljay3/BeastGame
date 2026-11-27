@@ -11,6 +11,7 @@ namespace AnimalArena
         public static GameRoot Instance;
 
         [System.NonSerialized] public PlayerProfile Profile = new PlayerProfile();
+        public RectTransform ScreenFrame;
         public RectTransform ScreenLayer;
         public RectTransform PopupLayer;
         public RectTransform DragLayer;
@@ -125,6 +126,7 @@ namespace AnimalArena
             HidePopup();
             if (Canvas != null) Destroy(Canvas.gameObject);
             Canvas = null;
+            ScreenFrame = null;
             ScreenLayer = null;
             PopupLayer = null;
             DragLayer = null;
@@ -152,21 +154,36 @@ namespace AnimalArena
             var scaler = canvasGo.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
+            // Expand = вписываем весь кадр 16:9 целиком; всё, что осталось, закрываем зелёными полосами.
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             scaler.referencePixelsPerUnit = 100f;
 
-            ScreenLayer = UiKit.Rect(canvasGo.transform, "ScreenLayer", 0f, 0f, 1920f, 1080f);
+            // Зелёный фон на весь экран: виден только в полосах за пределами кадра 16:9.
+            var letterbox = UiKit.Img(canvasGo.transform, "Letterbox", 0f, 0f, 1920f, 1080f,
+                Color.white, false);
+            letterbox.sprite = UiKit.LetterboxGradient;
+            letterbox.type = Image.Type.Simple;
+            UiKit.Stretch(letterbox.rectTransform);
+
+            // Единый кадр 16:9 по центру. Все экраны, попапы и тосты живут только внутри него.
+            ScreenFrame = UiKit.Rect(canvasGo.transform, "ScreenFrame", 0f, 0f, 1920f, 1080f);
+            ScreenFrame.anchorMin = new Vector2(0.5f, 0.5f);
+            ScreenFrame.anchorMax = new Vector2(0.5f, 0.5f);
+            ScreenFrame.pivot = new Vector2(0.5f, 0.5f);
+            ScreenFrame.anchoredPosition = Vector2.zero;
+            ScreenFrame.sizeDelta = new Vector2(1920f, 1080f);
+
+            ScreenLayer = UiKit.Rect(ScreenFrame, "ScreenLayer", 0f, 0f, 1920f, 1080f);
             UiKit.Stretch(ScreenLayer);
 
-            PopupLayer = UiKit.Rect(canvasGo.transform, "PopupLayer", 0f, 0f, 1920f, 1080f);
+            PopupLayer = UiKit.Rect(ScreenFrame, "PopupLayer", 0f, 0f, 1920f, 1080f);
             UiKit.Stretch(PopupLayer);
 
-            DragLayer = UiKit.Rect(canvasGo.transform, "DragLayer", 0f, 0f, 1920f, 1080f);
+            DragLayer = UiKit.Rect(ScreenFrame, "DragLayer", 0f, 0f, 1920f, 1080f);
             UiKit.Stretch(DragLayer);
             DragLayer.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
 
-            ToastLayer = UiKit.Rect(canvasGo.transform, "ToastLayer", 0f, 0f, 1920f, 1080f);
+            ToastLayer = UiKit.Rect(ScreenFrame, "ToastLayer", 0f, 0f, 1920f, 1080f);
             UiKit.Stretch(ToastLayer);
 
             var toastBg = UiKit.Img(ToastLayer, "Toast", 560f, 980f, 800f, 64f, UiTheme.Alpha(UiTheme.Card, 0.96f));
@@ -597,40 +614,6 @@ namespace AnimalArena
             return TryUpgradeBuilding(FarmBuilding.Vet);
         }
 
-        public void ResetProgress()
-        {
-            Profile.ResetProgress();
-            SaveManager.SaveNow();
-            Toast("Прогресс сброшен.");
-            RefreshCurrent();
-        }
-
-        // --- Демо/отладка ---
-
-        /// <summary>Быстрый старт для теста: золото + 5 животных в команде.</summary>
-        public void DebugSetupDemoTeam()
-        {
-            Profile.Gold = Mathf.Max(Profile.Gold, 3000);
-            Profile.StableLevel = GameConfig.TeamSlots; // демо: сразу 5 боевых слотов
-            string[] ids = { "turtle", "panther", "rhino", "snake", "bear" };
-            for (int i = 0; i < ids.Length; i++)
-            {
-                var def = AnimalDatabase.Get(ids[i]);
-                if (def != null) Profile.AddToStorage(AnimalInstance.CreateForPlayer(def, Profile.ShopAnimalLevel));
-            }
-
-            int teamIndex = 0;
-            for (int i = 0; i < Profile.Storage.Length && teamIndex < Profile.Team.Length; i++)
-            {
-                if (Profile.Storage[i] == null) continue;
-                Profile.MoveAnimal(new SlotRef(SlotKind.Storage, i), new SlotRef(SlotKind.Team, teamIndex));
-                teamIndex++;
-            }
-
-            Toast("Демо-команда собрана: 5 животных, " + Profile.Gold + " золота.");
-            SaveManager.SaveNow();
-            ShowFarm();
-        }
     }
 
     /// <summary>Автозапуск прототипа в любой сцене.</summary>

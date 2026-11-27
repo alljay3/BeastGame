@@ -135,7 +135,7 @@ namespace AnimalArena
             var turtle = new AnimalInstance(AnimalDatabase.Get("turtle"));
             var panther = new AnimalInstance(AnimalDatabase.Get("panther"));
 
-            profile.StableLevel = 5; // без Стойла отряд = 0
+            profile.StableLevel = 5; // открываем все боевые слоты
 
             profile.AddToStorage(turtle);
             profile.AddToStorage(panther);
@@ -226,19 +226,14 @@ namespace AnimalArena
         static void CheckBuildings()
         {
             var profile = new PlayerProfile();
-            Check(profile.TeamCapacity == 0, "Старт: отряд 0 без Стойла");
+            Check(profile.TeamCapacity == 1, "Старт: стойло сразу 1 уровня, 1 слот");
 
             var turtle = new AnimalInstance(AnimalDatabase.Get("turtle"));
             profile.AddToStorage(turtle);
-            Check(!profile.CanDrop(new SlotRef(SlotKind.Storage, 0), new SlotRef(SlotKind.Team, 0)),
-                "Без Стойла в команду нельзя");
-
-            profile.StableLevel = 1;
-            Check(profile.TeamCapacity == 1, "Стойло 1: 1 слот");
             Check(profile.CanDrop(new SlotRef(SlotKind.Storage, 0), new SlotRef(SlotKind.Team, 0)),
-                "Стойло 1: первый слот открыт");
+                "Старт: первый слот открыт");
             Check(!profile.CanDrop(new SlotRef(SlotKind.Storage, 0), new SlotRef(SlotKind.Team, 1)),
-                "Стойло 1: второй слот закрыт");
+                "Старт: второй слот закрыт");
 
             profile.StableLevel = 5;
             Check(profile.TeamCapacity == 5, "Стойло 5: 5 слотов");
