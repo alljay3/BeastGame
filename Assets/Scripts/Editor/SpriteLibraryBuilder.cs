@@ -51,6 +51,8 @@ namespace AnimalArena
             library.arena = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Locations/arena.jpeg");
             library.gold = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/UI/gold.png");
             library.adIcon = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/UI/ad.png");
+            library.soundOn = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/UI/sound_on.png");
+            library.soundOff = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/UI/sound_off.png");
             library.buildingSprites = new[]
             {
                 AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Buildings/vet.png"),
@@ -72,6 +74,7 @@ namespace AnimalArena
             Debug.Log("[AnimalArena] SpriteLibrary: " + ids.Count + " портретов, деревня=" +
                       (library.village != null) + ", арена=" + (library.arena != null) +
                       ", золото=" + (library.gold != null) + ", реклама=" + (library.adIcon != null) +
+                      ", звук=" + (library.soundOn != null && library.soundOff != null) +
                       ", постройки=" + buildings);
         }
     }

@@ -46,6 +46,16 @@ namespace AnimalArena
             get { return Library != null ? Library.adIcon : null; }
         }
 
+        public static Sprite SoundOn
+        {
+            get { return Library != null ? Library.soundOn : null; }
+        }
+
+        public static Sprite SoundOff
+        {
+            get { return Library != null ? Library.soundOff : null; }
+        }
+
         public static Sprite Building(FarmBuilding building)
         {
             return Library != null ? Library.GetBuilding((int)building) : null;

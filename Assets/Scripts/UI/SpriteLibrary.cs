@@ -15,6 +15,8 @@ namespace AnimalArena
         public Sprite arena;
         public Sprite gold;
         public Sprite adIcon;
+        public Sprite soundOn;
+        public Sprite soundOff;
         public Sprite[] buildingSprites = new Sprite[0];
 
         public Sprite GetAnimal(string id)

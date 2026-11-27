@@ -21,8 +21,10 @@ namespace AnimalArena
         const float MusicVolume = 0.32f;
         const float SfxVolume = 0.8f;
         const float ClickVolume = 0.65f;
+        const string SoundPrefKey = "AnimalArena.SoundEnabled";
 
         static Sfx _instance;
+        static bool? _soundEnabled;
 
         public static Sfx Instance
         {
@@ -83,6 +85,7 @@ namespace AnimalArena
             _sfx.playOnAwake = false;
             _sfx.spatialBlend = 0f;
             _sfx.volume = SfxVolume;
+            ApplyMute();
 
             _click = BuildClickClip();
             _victory = LoadSfx("DM-CGS-18");
@@ -116,6 +119,37 @@ namespace AnimalArena
         }
 
         // --- Публичное API ---
+
+        /// <summary>Включён ли звук игры (музыка и эффекты). Настройка сохраняется в PlayerPrefs.</summary>
+        public static bool IsSoundEnabled
+        {
+            get
+            {
+                if (!_soundEnabled.HasValue)
+                    _soundEnabled = PlayerPrefs.GetInt(SoundPrefKey, 1) != 0;
+                return _soundEnabled.Value;
+            }
+        }
+
+        public static void SetSoundEnabled(bool enabled)
+        {
+            _soundEnabled = enabled;
+            PlayerPrefs.SetInt(SoundPrefKey, enabled ? 1 : 0);
+            PlayerPrefs.Save();
+            if (_instance != null) _instance.ApplyMute();
+        }
+
+        public static void ToggleSound()
+        {
+            SetSoundEnabled(!IsSoundEnabled);
+        }
+
+        void ApplyMute()
+        {
+            bool muted = !IsSoundEnabled;
+            if (_music != null) _music.mute = muted;
+            if (_sfx != null) _sfx.mute = muted;
+        }
 
         /// <summary>Первый жест пользователя: снимает блокировку автозапуска звука в браузере.</summary>
         public static void UnlockMusic()

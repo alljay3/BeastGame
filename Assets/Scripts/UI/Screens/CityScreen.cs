@@ -29,6 +29,7 @@ namespace AnimalArena
             // Прозрачная верхняя панель: без названия игры, только золото (иконка + сумма).
             GoldLabel = UiKit.GoldCounter(Root, "Gold", 1880f, 20f, 44f, 30);
             BuildRewardedAdIcon();
+            BuildSoundToggle();
 
             // Здания на картинке: амбар = ферма, лавка = магазин, яма = подполье, камень = арена.
             AddSpot("ФЕРМА", 150f, 112f, 366f, 282f, Game.ShowFarm);
@@ -75,10 +76,29 @@ namespace AnimalArena
                 iconImage = UiKit.Img(Root, "RewardedAdIcon", 38f, 30f, 80f, 80f, UiTheme.Accent);
             }
 
-            var status = UiKit.Label(Root, "RewardedAdStatus", "", 148f, 16f, 280f, 112f, 34,
+            var status = UiKit.Label(Root, "RewardedAdStatus", "", 148f, 16f, 160f, 112f, 34,
                 UiTheme.Accent, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.AllowShrink(status, 24);
             var view = bg.gameObject.AddComponent<RewardedAdIcon>();
             view.Init(iconImage, status);
+        }
+
+        /// <summary>Кнопка звука рядом с рекламой: тот же размер, что и значок рекламы.</summary>
+        void BuildSoundToggle()
+        {
+            var bg = UiKit.Img(Root, "SoundToggleBg", 320f, 16f, 112f, 112f,
+                new Color(0f, 0f, 0f, 0.42f));
+            Color baseColor = bg.color;
+
+            var icon = UiKit.ImgSprite(bg.transform, "SoundToggleIcon", 12f, 12f, 88f, 88f,
+                GameArt.SoundOn, true);
+            var view = bg.gameObject.AddComponent<SoundToggleButton>();
+            view.Init(icon, GameArt.SoundOn, GameArt.SoundOff);
+
+            var hit = bg.gameObject.AddComponent<UiInteractive>();
+            hit.Click = view.Click;
+            hit.HoverEnter = delegate { bg.color = Color.Lerp(baseColor, UiTheme.Accent, 0.35f); };
+            hit.HoverExit = delegate { bg.color = baseColor; };
         }
 
         void AddSpot(string title, float x, float y, float w, float h, Action onClick)
