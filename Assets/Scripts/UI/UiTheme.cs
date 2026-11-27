@@ -1,0 +1,42 @@
+using UnityEngine;
+
+namespace AnimalArena
+{
+    /// <summary>Палитра грейбокс-прототипа.</summary>
+    public static class UiTheme
+    {
+        public static readonly Color Bg = Hex("#10141B");
+        public static readonly Color BgSoft = Hex("#161C26");
+        public static readonly Color Panel = Hex("#1B2330");
+        public static readonly Color PanelAlt = Hex("#232D3D");
+        public static readonly Color Card = Hex("#2A3547");
+        public static readonly Color CardHover = Hex("#34435A");
+        public static readonly Color Accent = Hex("#F0B429");
+        public static readonly Color AccentDark = Hex("#9C6E08");
+        public static readonly Color Text = Hex("#E9EFF7");
+        public static readonly Color Muted = Hex("#8695A8");
+        public static readonly Color Good = Hex("#4FBF6A");
+        public static readonly Color Bad = Hex("#E05A55");
+        public static readonly Color Defend = Hex("#3FA7D6");
+        public static readonly Color Unique = Hex("#C77DFF");
+        public static readonly Color HpBar = Hex("#4FBF6A");
+        public static readonly Color StaminaBar = Hex("#E0A030");
+        public static readonly Color Locked = Hex("#39414F");
+        public static readonly Color ReservedFrame = Hex("#C43B3B");
+        public static readonly Color ReservedBody = Hex("#33181B");
+        public static readonly Color ReservedText = Hex("#E8797A");
+
+        public static Color Hex(string hex)
+        {
+            Color color;
+            if (ColorUtility.TryParseHtmlString(hex, out color)) return color;
+            return Color.magenta;
+        }
+
+        public static Color Alpha(Color color, float alpha)
+        {
+            color.a = alpha;
+            return color;
+        }
+    }
+}

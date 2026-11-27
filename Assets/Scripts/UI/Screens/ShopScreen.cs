@@ -1,0 +1,108 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace AnimalArena
+{
+    public class ShopScreen : ScreenBase
+    {
+        class ShopCard
+        {
+            public AnimalDefinition Def;
+            public Image Background;
+            public Text Price;
+            public Text Stats;
+            public UiInteractive Hit;
+        }
+
+        readonly List<ShopCard> _cards = new List<ShopCard>();
+        Text _count;
+
+        protected override void Build()
+        {
+            BuildBackground();
+            BuildHeader("МАГАЗИН ЖИВОТНЫХ");
+
+            _count = UiKit.Label(Root, "Count", "", 60f, 112f, 900f, 32f, 20, UiTheme.Muted,
+                TextAnchor.MiddleLeft);
+
+            const float cardW = 420f;
+            const float cardH = 190f;
+            const float gapX = 20f;
+            const float gapY = 16f;
+            float startX = (W - (4f * cardW + 3f * gapX)) * 0.5f;
+            float startY = 150f;
+
+            var all = AnimalDatabase.Shop;
+            for (int i = 0; i < all.Count; i++)
+            {
+                int col = i % 4;
+                int row = i / 4;
+                float x = startX + col * (cardW + gapX);
+                float y = startY + row * (cardH + gapY);
+                _cards.Add(BuildCard(all[i], x, y, cardW, cardH));
+            }
+        }
+
+        ShopCard BuildCard(AnimalDefinition def, float x, float y, float w, float h)
+        {
+            var card = new ShopCard { Def = def };
+            var bg = UiKit.Img(Root, "Shop_" + def.Id, x, y, w, h, UiTheme.Card);
+            card.Background = bg;
+
+            Color accent = def.Color;
+            UiKit.Img(bg.transform, "Accent", 0f, 0f, w, 6f, def.IsUnique ? UiTheme.Unique : accent, false);
+
+            UiKit.Label(bg.transform, "Name", def.Name, 16f, 12f, w - 32f, 32f, 24, UiTheme.Text,
+                TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.Label(bg.transform, "Cat", def.CategoryLabel, 16f, 44f, w - 32f, 24f, 17,
+                def.IsUnique ? UiTheme.Unique : UiTheme.Muted, TextAnchor.MiddleLeft);
+
+            card.Stats = UiKit.Label(bg.transform, "Stats", "", 16f, 76f, w - 32f, 58f, 18, UiTheme.Muted,
+                TextAnchor.UpperLeft);
+
+            card.Price = UiKit.Label(bg.transform, "Price", def.Price + " золота", 16f, h - 48f, 200f, 32f, 23,
+                UiTheme.Accent, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.Label(bg.transform, "Buy", "КУПИТЬ →", w - 136f, h - 48f, 120f, 32f, 19, UiTheme.Text,
+                TextAnchor.MiddleRight, FontStyle.Bold);
+
+            card.Hit = bg.gameObject.AddComponent<UiInteractive>();
+            card.Hit.Click = delegate { Buy(card); };
+            card.Hit.Enabled = delegate { return Game.Profile.Gold >= def.Price && Game.Profile.HasStorageSpace; };
+            return card;
+        }
+
+        void Buy(ShopCard card)
+        {
+            if (Game.TryBuyAnimal(card.Def)) Refresh();
+        }
+
+        public override void Refresh()
+        {
+            base.Refresh();
+            int level = Game.Profile.ShopAnimalLevel;
+
+            if (_count != null)
+            {
+                _count.text = "В инвентаре: " + Game.Profile.StorageCount + "/10   ·   магазин: ур. " +
+                              level + "   ·   уникальные — за Арену";
+            }
+
+            float growth = Mathf.Pow(GameConfig.StatGrowthPerLevel, level - 1);
+
+            for (int i = 0; i < _cards.Count; i++)
+            {
+                var card = _cards[i];
+                bool canBuy = Game.Profile.Gold >= card.Def.Price && Game.Profile.HasStorageSpace;
+                card.Background.color = canBuy ? UiTheme.Card : Color.Lerp(UiTheme.Card, UiTheme.Bg, 0.55f);
+                card.Price.color = Game.Profile.Gold >= card.Def.Price ? UiTheme.Accent : UiTheme.Bad;
+
+                var stats = card.Def.BaseStats.Scaled(growth);
+                card.Stats.text = "HP " + Mathf.RoundToInt(stats.health) + "   СИЛ " + Mathf.RoundToInt(stats.strength) +
+                                  "   ЛОВ " + Mathf.RoundToInt(stats.agility) + "\nВЫН " +
+                                  Mathf.RoundToInt(stats.stamina) + "   АГР " + Mathf.RoundToInt(stats.aggression) +
+                                  "   ур. " + level;
+            }
+        }
+    }
+}
