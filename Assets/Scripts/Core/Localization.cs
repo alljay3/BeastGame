@@ -35,7 +35,27 @@ namespace AnimalArena
             _initialized = false;
             Current = GameLanguage.Ru;
             Changed = null;
+            YG2.onSwitchLang -= OnSdkLanguageChanged;
+            YG2.onGetSDKData -= OnSdkDataReady;
         }
+
+        /// <summary>
+        /// Язык контролируется Yandex SDK: ручное переключение запрещено.
+        /// В редакторе и на не-WebGL платформах SDK не считается «средой Яндекса»,
+        /// поэтому язык можно менять вручную (N).
+        /// </summary>
+        public static bool SdkControlsLanguage
+        {
+            get
+            {
+                if (!YG2.isSDKEnabled) return false;
+                return !Application.isEditor &&
+                       Application.platform == RuntimePlatform.WebGLPlayer;
+            }
+        }
+
+        /// <summary>Язык можно менять вручную (N) только вне среды Yandex.</summary>
+        public static bool CanToggleManually { get { return !SdkControlsLanguage; } }
 
         /// <summary>Инициализация языка из SDK. Вызывается до построения UI.</summary>
         public static void Initialize()
@@ -43,7 +63,7 @@ namespace AnimalArena
             if (_initialized) return;
             _initialized = true;
 
-            string sdkLang = YG2.lang;
+            string sdkLang = YG2.isSDKEnabled ? YG2.lang : null;
             if (string.IsNullOrEmpty(sdkLang))
             {
                 sdkLang = Application.systemLanguage == SystemLanguage.English ? "en" : "ru";
@@ -51,14 +71,35 @@ namespace AnimalArena
 
             Current = ResolveLanguage(sdkLang);
 
-            // SDK может уточнить язык после инициализации ( например, при смене языка в Яндекс Играх).
+            // SDK может уточнить язык после инициализации (например, при смене языка в Яндекс Играх).
             YG2.onSwitchLang -= OnSdkLanguageChanged;
             YG2.onSwitchLang += OnSdkLanguageChanged;
+
+            // SDK может подключиться позже: тогда язык перестаёт зависеть от N.
+            YG2.onGetSDKData -= OnSdkDataReady;
+            YG2.onGetSDKData += OnSdkDataReady;
         }
 
         static void OnSdkLanguageChanged(string code)
         {
-            GameLanguage language = ResolveLanguage(code);
+            if (!SdkControlsLanguage) return;
+            ApplyLanguage(ResolveLanguage(code));
+        }
+
+        static void OnSdkDataReady()
+        {
+            if (!SdkControlsLanguage) return;
+
+            string code = YG2.lang;
+            if (string.IsNullOrEmpty(code))
+            {
+                code = Application.systemLanguage == SystemLanguage.English ? "en" : "ru";
+            }
+            ApplyLanguage(ResolveLanguage(code));
+        }
+
+        static void ApplyLanguage(GameLanguage language)
+        {
             if (language == Current) return;
             Current = language;
             if (Changed != null) Changed();
@@ -74,17 +115,17 @@ namespace AnimalArena
             get { return Current == GameLanguage.En ? "English" : "Русский"; }
         }
 
-        /// <summary>Ручное переключение (кнопка RU/EN в городе).</summary>
+        /// <summary>Ручное переключение. Работает только без Yandex SDK.</summary>
         public static void SetLanguage(GameLanguage language)
         {
-            if (Current == language) return;
-            Current = language;
-            if (Changed != null) Changed();
+            if (SdkControlsLanguage) return;
+            ApplyLanguage(language);
         }
 
         public static void ToggleLanguage()
         {
-            SetLanguage(Current == GameLanguage.Ru ? GameLanguage.En : GameLanguage.Ru);
+            if (SdkControlsLanguage) return;
+            ApplyLanguage(Current == GameLanguage.Ru ? GameLanguage.En : GameLanguage.Ru);
         }
 
         static GameLanguage ResolveLanguage(string code)

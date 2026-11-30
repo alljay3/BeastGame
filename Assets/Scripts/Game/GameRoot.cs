@@ -113,7 +113,17 @@ namespace AnimalArena
             }
 
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) HandleBack();
+            if (keyboard == null) return;
+
+            if (keyboard.escapeKey.wasPressedThisFrame) HandleBack();
+
+            // Вне Yandex SDK язык можно переключать клавишей N.
+            // В бою и при открытом попапе не трогаем UI, чтобы не потерять прогресс боя.
+            if (Loc.CanToggleManually && _current != _battle && _popup == null &&
+                keyboard.nKey.wasPressedThisFrame)
+            {
+                Loc.ToggleLanguage();
+            }
         }
 
         void OnApplicationPause(bool paused)
@@ -187,8 +197,9 @@ namespace AnimalArena
             if (!string.IsNullOrEmpty(loadMessage)) Toast(loadMessage);
         }
 
-        // --- Смена языка для проверки в Play Mode ---
+        // --- Смена языка для проверки в Play Mode (только без Yandex SDK) ---
         // Правый клик по компоненту GameRoot в Inspector → «Язык».
+        // Если SDK подключён, язык меняется только из SDK, эти пункты ничего не делают.
 
         [ContextMenu("Язык/Русский")]
         void ContextMenuLanguageRussian()
