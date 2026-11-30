@@ -245,6 +245,9 @@ namespace AnimalArena
             var instance = view.Unit.Instance;
             bool dead = !instance.IsAlive;
 
+            // Выбывшие животные полностью исчезают с поля боя.
+            view.Root.gameObject.SetActive(!dead);
+
             Color tint = Color.white;
             if (view.Unit.IsDefending) tint = Color.Lerp(tint, UiTheme.Defend, 0.65f);
             if (dead) tint = new Color(0.35f, 0.35f, 0.4f, 0.45f);
