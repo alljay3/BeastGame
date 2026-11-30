@@ -48,9 +48,12 @@ namespace AnimalArena
             view._art = UiKit.ImgSprite(root, "Art", 26f, 27f, size - 52f, size - 52f, null);
             view._art.gameObject.SetActive(false);
 
-            view._name = UiKit.Label(root, "Name", "", 4f, 4f, size - 8f, 22f, 12, UiTheme.Text,
+            view._name = UiKit.Label(root, "Name", "", 4f, 3f, size - 8f, 26f, 16, UiTheme.Text,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
-            view._info = UiKit.Label(root, "Info", "", 4f, size - 24f, size - 8f, 20f, 12, UiTheme.Text,
+            // Длинные имена не переносим на вторую строку — они ужимаются по ширине слота.
+            view._name.horizontalOverflow = HorizontalWrapMode.Overflow;
+            UiKit.AllowShrink(view._name, 12);
+            view._info = UiKit.Label(root, "Info", "", 4f, size - 27f, size - 8f, 24f, 16, UiTheme.Text,
                 TextAnchor.MiddleCenter);
             view._empty = UiKit.Label(root, "Empty", "+", 6f, 0f, size - 12f, size, 38, UiTheme.Locked,
                 TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -141,9 +144,7 @@ namespace AnimalArena
             }
 
             _name.text = animal.Def.Name;
-            _info.text = "ур." + animal.Level + (animal.IsAlive
-                ? "  " + Mathf.CeilToInt(animal.CurrentHP) + "/" + Mathf.RoundToInt(animal.Stats.health)
-                : "  мёртв");
+            _info.text = "ур." + animal.Level;
 
             ApplyFrame();
         }

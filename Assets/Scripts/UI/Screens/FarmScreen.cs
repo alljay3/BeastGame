@@ -25,6 +25,8 @@ namespace AnimalArena
 
         Text _detailsTitle;
         Text _detailsBody;
+        Text _detailsSkills;
+        Text _detailsPrice;
         UiButtonView _sellButton;
         Text _teamStatus;
         Text _teamTitle;
@@ -38,9 +40,9 @@ namespace AnimalArena
 
             // --- Инвентарь ---
             var inventory = UiKit.Img(Root, "Inventory", 60f, 136f, 800f, 340f, UiTheme.Panel);
-            UiKit.Label(inventory.transform, "Title", "ИНВЕНТАРЬ · 10 СЛОТОВ", 24f, 10f, 460f, 32f, 21,
+            UiKit.Label(inventory.transform, "Title", "ИНВЕНТАРЬ", 24f, 10f, 460f, 32f, 21,
                 UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.Label(inventory.transform, "Hint", "перетащи в команду →", 380f, 10f, 396f, 32f, 16,
+            UiKit.Label(inventory.transform, "Hint", "Перетащи в команду", 380f, 10f, 396f, 32f, 16,
                 UiTheme.Muted, TextAnchor.MiddleRight);
 
             _storageViews = new AnimalSlotView[GameConfig.StorageSlots];
@@ -55,10 +57,8 @@ namespace AnimalArena
             // --- Резерв уникальных ---
             var uniquePanel = UiKit.Img(Root, "UniqueReserve", 60f, 490f, 800f, 190f,
                 Color.Lerp(UiTheme.Panel, UiTheme.ReservedFrame, 0.10f));
-            UiKit.Label(uniquePanel.transform, "Title", "РЕЗЕРВ УНИКАЛЬНЫХ · 4 СЛОТА", 24f, 10f, 520f, 32f, 21,
+            UiKit.Label(uniquePanel.transform, "Title", "УНИКАЛЬНЫЕ", 24f, 10f, 520f, 32f, 21,
                 UiTheme.ReservedText, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.Label(uniquePanel.transform, "Hint", "награды за Арену", 520f, 10f, 256f, 32f, 16,
-                UiTheme.Muted, TextAnchor.MiddleRight);
 
             _uniqueViews = new AnimalSlotView[PlayerProfile.UniqueOrder.Length];
             for (int i = 0; i < PlayerProfile.UniqueOrder.Length; i++)
@@ -69,10 +69,11 @@ namespace AnimalArena
 
             // --- Команда ---
             var team = UiKit.Img(Root, "Team", 60f, 696f, 800f, 180f, UiTheme.Panel);
-            _teamTitle = UiKit.Label(team.transform, "Title", "БОЕВАЯ КОМАНДА", 24f, 8f, 520f, 32f, 21,
+            _teamTitle = UiKit.Label(team.transform, "Title", "БОЕВАЯ КОМАНДА", 24f, 8f, 330f, 32f, 21,
                 UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            _teamStatus = UiKit.Label(team.transform, "Status", "", 380f, 8f, 396f, 32f, 16,
+            _teamStatus = UiKit.Label(team.transform, "Status", "", 340f, 8f, 436f, 32f, 21,
                 UiTheme.Accent, TextAnchor.MiddleRight);
+            UiKit.AllowShrink(_teamStatus, 15);
 
             _teamViews = new AnimalSlotView[GameConfig.TeamSlots];
             for (int i = 0; i < GameConfig.TeamSlots; i++)
@@ -84,11 +85,19 @@ namespace AnimalArena
 
             // --- Детали животного ---
             var details = UiKit.Img(Root, "Details", 900f, 136f, 960f, 440f, UiTheme.Panel);
-            _detailsTitle = UiKit.Label(details.transform, "Name", "—", 24f, 16f, 620f, 40f, 30,
+            _detailsTitle = UiKit.Label(details.transform, "Name", "—", 24f, 14f, 620f, 40f, 30,
                 UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            _detailsBody = UiKit.Label(details.transform, "Body", "", 24f, 62f, 908f, 360f, 17,
+            _detailsBody = UiKit.Label(details.transform, "Body", "", 24f, 62f, 430f, 300f, 22,
                 UiTheme.Text, TextAnchor.UpperLeft);
-            _detailsBody.lineSpacing = 0.84f;
+            _detailsBody.lineSpacing = 0.8f;
+            UiKit.AllowShrink(_detailsBody, 16);
+            _detailsSkills = UiKit.Label(details.transform, "Skills", "", 470f, 62f, 460f, 300f, 22,
+                UiTheme.Text, TextAnchor.UpperLeft);
+            _detailsSkills.lineSpacing = 0.8f;
+            UiKit.AllowShrink(_detailsSkills, 16);
+            _detailsPrice = UiKit.Label(details.transform, "Price", "", 24f, 378f, 908f, 36f, 16,
+                UiTheme.Text, TextAnchor.MiddleLeft);
+            UiKit.AllowShrink(_detailsPrice, 12);
 
             _sellButton = UiKit.Button(details.transform, "ПРОДАТЬ", 700f, 14f, 236f, 44f,
                 UiTheme.Alpha(UiTheme.Bad, 0.7f), SellSelected, 18);
@@ -101,11 +110,6 @@ namespace AnimalArena
             {
                 _cards[i] = BuildBuildingCard(FarmBuildingInfo.All[i], 900f + i * 244f, 616f, 228f, 254f);
             }
-
-            // --- Футер ---
-            UiKit.Label(Root, "Footer",
-                "Команда полностью исцеляется после серии. Ветеринар лечит между боями серии.",
-                60f, 890f, 1800f, 34f, 18, UiTheme.Muted, TextAnchor.MiddleLeft);
         }
 
         BuildingCard BuildBuildingCard(FarmBuilding type, float x, float y, float w, float h)
@@ -120,15 +124,17 @@ namespace AnimalArena
             var icon = GameArt.Building(type);
             if (icon != null)
             {
-                UiKit.ImgSprite(bg.transform, "Icon", w - 58f, 10f, 44f, 44f, icon, true);
+                UiKit.ImgSprite(bg.transform, "Icon", w - 58f, 8f, 44f, 44f, icon, true);
             }
 
-            UiKit.Label(bg.transform, "Name", FarmBuildingInfo.Name(type), 12f, 12f, w - 76f, 24f, 17,
+            UiKit.Label(bg.transform, "Name", FarmBuildingInfo.Name(type), 12f, 10f, w - 76f, 24f, 17,
                 UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            card.Effect = UiKit.Label(bg.transform, "Effect", "", 12f, 40f, w - 76f, 78f, 14,
+            card.Effect = UiKit.Label(bg.transform, "Effect", "", 12f, 52f, w - 24f, 84f, 21,
                 UiTheme.Muted, TextAnchor.UpperLeft);
-            card.Level = UiKit.Label(bg.transform, "Level", "", 12f, 122f, w - 24f, 24f, 15,
+            UiKit.AllowShrink(card.Effect, 15);
+            card.Level = UiKit.Label(bg.transform, "Level", "", 12f, 138f, w - 24f, 34f, 22,
                 accent, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.AllowShrink(card.Level, 16);
 
             card.Button = UiKit.Button(bg.transform, "УЛУЧШИТЬ", 12f, 196f, w - 24f, 46f, UiTheme.PanelAlt,
                 delegate { Game.TryUpgradeBuilding(card.Type); }, 16);
@@ -224,7 +230,7 @@ namespace AnimalArena
             int price = Game.GetSellPrice(animal);
             Game.ShowPopup("ПРОДАТЬ ЖИВОТНОЕ?",
                 animal.Def.Name + ", уровень " + animal.Level + "\n\n" +
-                "Цена продажи: " + price + " золота\n(всегда 50% базовой цены)\n\n" +
+                "Цена продажи: " + price + " золота\n\n" +
                 "Действие необратимо.",
                 "ПРОДАТЬ " + price,
                 delegate
@@ -276,7 +282,7 @@ namespace AnimalArena
                 _uniqueViews[i].Refresh(Game.Profile.UniqueSlots[i], selected);
             }
 
-            _teamTitle.text = "БОЕВАЯ КОМАНДА · " + capacity + "/" + GameConfig.TeamSlots + " СЛОТОВ";
+            _teamTitle.text = "БОЕВАЯ КОМАНДА";
             _teamStatus.text = capacity == 0
                 ? "нужно Стойло"
                 : "готовы к бою: " + Game.Profile.TeamAliveCount + "/" + Game.Profile.TeamCount;
@@ -289,20 +295,37 @@ namespace AnimalArena
                 ? (animal.Def.IsUnique ? UiTheme.Unique : UiTheme.Text)
                 : (emptyUnique ? UiTheme.ReservedText : UiTheme.Muted);
 
-            if (animal != null) _detailsBody.text = BuildDetails(animal);
-            else if (emptyUnique) _detailsBody.text = BuildEmptyUniqueHint(_selected.Value.Index);
-            else _detailsBody.text = BuildEmptyDetails();
+            if (animal != null)
+            {
+                _detailsBody.rectTransform.sizeDelta = new Vector2(430f, 300f);
+                _detailsBody.text = AnimalCardText.BuildStats(animal);
+                _detailsSkills.text = AnimalCardText.BuildSkills(animal);
+                _detailsPrice.text = AnimalCardText.BuildPrice(animal);
+            }
+            else if (emptyUnique)
+            {
+                _detailsBody.rectTransform.sizeDelta = new Vector2(908f, 300f);
+                _detailsBody.text = BuildEmptyUniqueHint(_selected.Value.Index);
+                _detailsSkills.text = "";
+                _detailsPrice.text = "";
+            }
+            else
+            {
+                _detailsBody.rectTransform.sizeDelta = new Vector2(908f, 300f);
+                _detailsBody.text = BuildEmptyDetails();
+                _detailsSkills.text = "";
+                _detailsPrice.text = "";
+            }
 
             if (animal != null && !animal.Def.IsUnique && !Game.Profile.CanSellAnimal(_selected.Value))
             {
-                _detailsBody.text += "\n\n<color=#E05A55><b>Это последнее животное, и уникальных у тебя нет — " +
-                                     "продать его нельзя.</b></color>";
+                _detailsPrice.text += "<color=#E05A55><b>   ·   нельзя продать</b></color>";
             }
 
             if (animal != null && !animal.Def.IsUnique)
             {
                 bool canSell = Game.Profile.CanSellAnimal(_selected.Value);
-                _sellButton.SetCaption(canSell ? "ПРОДАТЬ +" + animal.SellPrice : "ПОСЛЕДНЕЕ ЖИВОТНОЕ");
+                _sellButton.SetCaption(canSell ? "ПРОДАТЬ +" + animal.SellPrice : "НЕЛЬЗЯ ПРОДАТЬ");
                 _sellButton.SetInteractable(canSell);
             }
             else if (animal != null && animal.Def.IsUnique)
@@ -338,8 +361,7 @@ namespace AnimalArena
             return "<color=#8695A8>Выбери животное в инвентаре или в команде.\n\n" +
                    "Стойло даёт боевые слоты: 1 на старте и +1 за каждый уровень. " +
                    "Питомник продаёт животных сразу прокачанными, Школа даёт +10…50% опыта, " +
-                   "Ветеринар лечит после боёв.\n\n" +
-                   "Продажа: всегда 50% базовой цены животного.</color>";
+                   "Ветеринар лечит после боёв.</color>";
         }
 
         string BuildEmptyUniqueHint(int index)
@@ -352,11 +374,6 @@ namespace AnimalArena
                    "<color=#8695A8>Слот зарезервирован. Обычное животное сюда положить нельзя.\n\n" +
                    "Уникальное животное нельзя купить или продать. Его можно ставить в команду " +
                    "и возвращать обратно в этот слот.</color>";
-        }
-
-        string BuildDetails(AnimalInstance animal)
-        {
-            return AnimalCardText.Build(animal, true);
         }
     }
 }

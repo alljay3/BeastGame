@@ -58,7 +58,7 @@ namespace AnimalArena
 
             UiKit.Label(bg.transform, "Name", def.Name, 106f, 10f, w - 122f, 30f, 22, UiTheme.Text,
                 TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.Label(bg.transform, "Cat", def.CategoryLabel, 106f, 40f, w - 122f, 22f, 16,
+            UiKit.Label(bg.transform, "Cat", def.CategoryLabel, 106f, 40f, w - 122f, 26f, 21,
                 def.IsUnique ? UiTheme.Unique : UiTheme.Muted, TextAnchor.MiddleLeft);
 
             card.Stats = UiKit.Label(bg.transform, "Stats", "", 106f, 66f, w - 122f, 66f, 16, UiTheme.Muted,
@@ -67,7 +67,7 @@ namespace AnimalArena
 
             card.Price = UiKit.Label(bg.transform, "Price", def.Price + " золота", 16f, h - 44f, 200f, 30f, 22,
                 UiTheme.Accent, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.Label(bg.transform, "Buy", "КУПИТЬ →", w - 146f, h - 44f, 130f, 30f, 18, UiTheme.Text,
+            UiKit.Label(bg.transform, "Buy", "КУПИТЬ", w - 146f, h - 44f, 130f, 30f, 18, UiTheme.Text,
                 TextAnchor.MiddleRight, FontStyle.Bold);
 
             card.Hit = bg.gameObject.AddComponent<UiInteractive>();
@@ -100,8 +100,7 @@ namespace AnimalArena
 
             if (_count != null)
             {
-                _count.text = "В инвентаре: " + Game.Profile.StorageCount + "/10   ·   магазин: ур. " +
-                              level + "   ·   уникальные — за Арену";
+                _count.text = "В инвентаре: " + Game.Profile.StorageCount + "/10   ·   магазин: ур. " + level;
             }
 
             float growth = Mathf.Pow(GameConfig.StatGrowthPerLevel, level - 1);
@@ -118,8 +117,7 @@ namespace AnimalArena
                     "   <color=" + UiTheme.StatStrengthHex + ">СИЛ " + Mathf.RoundToInt(stats.strength) + "</color>" +
                     "   <color=" + UiTheme.StatAgilityHex + ">ЛОВ " + Mathf.RoundToInt(stats.agility) + "</color>\n" +
                     "<color=" + UiTheme.StatStaminaHex + ">ВЫН " + Mathf.RoundToInt(stats.stamina) + "</color>" +
-                    "   АГР " + Mathf.RoundToInt(stats.aggression) +
-                    "   ур. " + level;
+                    "   АГР " + Mathf.RoundToInt(stats.aggression);
             }
         }
     }

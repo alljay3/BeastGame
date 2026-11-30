@@ -8,6 +8,16 @@ namespace AnimalArena
     {
         public static string Build(AnimalInstance animal, bool showPrice)
         {
+            string body = BuildStats(animal) + "\n\n" + BuildSkills(animal);
+            if (!showPrice) return body;
+
+            string price = BuildPrice(animal);
+            return string.IsNullOrEmpty(price) ? body : body + "\n\n" + price;
+        }
+
+        /// <summary>Тип, уровень и опыт, все статы.</summary>
+        public static string BuildStats(AnimalInstance animal)
+        {
             var s = animal.Stats;
             var sb = new StringBuilder();
 
@@ -29,8 +39,15 @@ namespace AnimalArena
             sb.Append("Агрессивность: ").Append(Mathf.RoundToInt(s.aggression)).Append("\n");
             sb.Append("<color=").Append(UiTheme.StatAgilityHex).Append(">Попадание: ")
               .Append(Mathf.RoundToInt(s.HitChance)).Append("%</color>   Уворот: ")
-              .Append(Mathf.RoundToInt(s.DodgeChance)).Append("%\n\n");
+              .Append(Mathf.RoundToInt(s.DodgeChance)).Append("%");
 
+            return sb.ToString();
+        }
+
+        /// <summary>Информация об атаке и защите.</summary>
+        public static string BuildSkills(AnimalInstance animal)
+        {
+            var sb = new StringBuilder();
             sb.Append("<color=#F0B429><b>Атака — ").Append(Spells.AttackName(animal.Def))
               .Append("</b></color>\n<color=#8695A8>")
               .Append(Spells.AttackDescription(animal.Def)).Append("</color>\n\n");
@@ -38,22 +55,20 @@ namespace AnimalArena
             sb.Append("<color=#3FA7D6><b>Защита — ").Append(Spells.DefenseName(animal.Def))
               .Append("</b></color>\n<color=#8695A8>")
               .Append(Spells.DefenseDescription(animal.Def)).Append("</color>");
+            return sb.ToString();
+        }
 
-            if (!showPrice) return sb.ToString();
-
-            sb.Append("\n\n");
+        /// <summary>Цена и продажа; для уникальных — пометка о награде за Арену.</summary>
+        public static string BuildPrice(AnimalInstance animal)
+        {
             if (animal.Def.IsUnique)
             {
-                sb.Append("<color=#C77DFF>Уникальное животное: нельзя купить или продать.\n");
-                sb.Append("Выдаётся за прохождение Арены и живёт в своём слоте.</color>");
+                return "<color=#C77DFF>Уникальное животное: нельзя купить или продать.\n" +
+                       "Выдаётся за прохождение Арены и живёт в своём слоте.</color>";
             }
-            else
-            {
-                sb.Append("Цена: <color=#F0B429>").Append(animal.Def.Price)
-                  .Append("</color>   ·   продажа: <color=#E05A55>").Append(animal.SellPrice)
-                  .Append("</color> <color=#8695A8>(50% цены)</color>");
-            }
-            return sb.ToString();
+
+            return "Цена: <color=#F0B429>" + animal.Def.Price +
+                   "</color>   ·   продажа: <color=#E05A55>" + animal.SellPrice + "</color>";
         }
     }
 }

@@ -465,15 +465,14 @@ namespace AnimalArena
                 if (Tutorial.Active)
                 {
                     Tutorial.Complete();
-                    ShowPopup("ПОРАЖЕНИЕ",
-                        "В этот раз команда проиграла, но обучение пройдено.\n\n" +
-                        "Команда полностью исцелена — попробуй другой состав на Ферме.",
+                    ShowPopup("ПОРАЖЕНИЕ!",
+                        "Попробуйте собрать другую команду.",
                         "К АРЕНЕ", ShowArena, UiTheme.Bad);
                     return;
                 }
 
-                ShowPopup("ПОРАЖЕНИЕ",
-                    "Команда разбита.\n\n(Прототип: команда полностью исцелена — собери другой состав на Ферме.)",
+                ShowPopup("ПОРАЖЕНИЕ!",
+                    "Попробуйте собрать другую команду.",
                     "К АРЕНЕ", ShowArena, UiTheme.Bad);
                 return;
             }
@@ -509,7 +508,7 @@ namespace AnimalArena
                 }
             }
 
-            string body = RewardsText(info) + "\n\nКоманда полностью исцелена.";
+            string body = RewardsText(info);
             if (granted.Count > 0)
             {
                 body += "\n\n<color=#C77DFF><b>Получено уникальное животное:</b>\n" +
@@ -556,8 +555,8 @@ namespace AnimalArena
                 }
                 else
                 {
-                    ShowPopup("ПОРАЖЕНИЕ",
-                        "Команда разбита.\n\n(Прототип: команда полностью исцелена.)",
+                    ShowPopup("ВЫ ПРОИГРАЛИ!",
+                        "Попробуйте ещё раз.",
                         "К ПОДПОЛЬЮ", ShowUnderground, UiTheme.Bad);
                 }
             });

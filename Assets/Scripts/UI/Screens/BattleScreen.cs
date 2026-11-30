@@ -157,8 +157,9 @@ namespace AnimalArena
         void BuildSide(List<BattleUnit> units, float x)
         {
             int count = units.Count;
-            float tokenH = count <= 5 ? 148f : 108f;
-            float spacing = count <= 1 ? 0f : Mathf.Min(tokenH + 14f, (BoardHeight - tokenH) / (count - 1));
+            // Животные в бою крупнее: до трёх бойцов — в 1.5 раза, дальше прижимаемся к размеру поля.
+            float tokenH = count <= 3 ? 198f : (count == 4 ? 176f : 148f);
+            float spacing = count <= 1 ? 0f : Mathf.Min(tokenH + 8f, (BoardHeight - tokenH) / (count - 1));
             float total = spacing * (count - 1);
             float startCenter = BoardHeight * 0.5f - total * 0.5f;
 
@@ -178,24 +179,29 @@ namespace AnimalArena
                 };
 
                 // Полоски здоровья и выносливости — сверху, на компактной подложке.
-                UiKit.Img(rt, "BarsBg", 0f, 0f, TokenW, 50f, new Color(0.04f, 0.05f, 0.07f, 0.72f));
-                view.Name = UiKit.Label(rt, "Name", unit.Instance.Def.Name, 8f, 2f, TokenW - 64f, 18f, 14,
+                const float infoH = 66f;
+                UiKit.Img(rt, "BarsBg", 0f, 0f, TokenW, infoH, new Color(0.04f, 0.05f, 0.07f, 0.72f));
+                view.Name = UiKit.Label(rt, "Name", unit.Instance.Def.Name, 8f, 2f, TokenW - 72f, 26f, 21,
                     UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-                view.DefendBadge = UiKit.Label(rt, "Defend", "ЗАЩ", TokenW - 60f, 2f, 52f, 18f, 11,
+                // Длинные имена не переносим на вторую строку — они ужимаются по ширине плашки.
+                view.Name.horizontalOverflow = HorizontalWrapMode.Overflow;
+                UiKit.AllowShrink(view.Name, 14);
+                view.DefendBadge = UiKit.Label(rt, "Defend", "ЗАЩ", TokenW - 64f, 2f, 56f, 26f, 17,
                     UiTheme.Defend, TextAnchor.MiddleRight, FontStyle.Bold);
-                view.Level = UiKit.Label(rt, "Level", "ур. " + unit.Instance.Level, 8f, 20f, 88f, 14f, 11,
+                view.Level = UiKit.Label(rt, "Level", "ур. " + unit.Instance.Level, 8f, 30f, 92f, 20f, 17,
                     UiTheme.Alpha(UiTheme.Text, 0.82f), TextAnchor.MiddleLeft);
-                view.HpText = UiKit.Label(rt, "HpText", "", 100f, 20f, TokenW - 110f, 14f, 11, UiTheme.StatHealth,
-                    TextAnchor.MiddleRight);
-                view.Hp = UiKit.Bar(rt, "HpBar", 10f, 34f, TokenW - 20f, 8f, UiTheme.Alpha(UiTheme.Bg, 0.85f),
+                UiKit.AllowShrink(view.Level, 12);
+                view.HpText = UiKit.Label(rt, "HpText", "", 106f, 30f, TokenW - 116f, 20f, 17,
+                    UiTheme.StatHealth, TextAnchor.MiddleRight);
+                view.Hp = UiKit.Bar(rt, "HpBar", 10f, 52f, TokenW - 20f, 8f, UiTheme.Alpha(UiTheme.Bg, 0.85f),
                     unit.Side == BattleSide.Player ? UiTheme.HpBar : UiTheme.Bad);
-                view.Sta = UiKit.Bar(rt, "StaBar", 10f, 45f, TokenW - 20f, 5f, UiTheme.Alpha(UiTheme.Bg, 0.85f),
+                view.Sta = UiKit.Bar(rt, "StaBar", 10f, 62f, TokenW - 20f, 6f, UiTheme.Alpha(UiTheme.Bg, 0.85f),
                     UiTheme.StaminaBar);
 
                 // Само животное — без карточки, целиком на поле.
-                float artSize = tokenH - 50f;
+                float artSize = tokenH - infoH;
                 float artX = (TokenW - artSize) * 0.5f;
-                const float artY = 50f;
+                float artY = infoH;
 
                 view.Shadow = UiKit.Img(rt, "Shadow", (TokenW - 100f) * 0.5f, artY + artSize - 16f, 100f, 18f,
                     new Color(0f, 0f, 0f, 0.30f));
@@ -292,16 +298,15 @@ namespace AnimalArena
             dimHit.Click = CloseUnitCard;
             Tutorial.Mark(dimHit, "battle.dim");
 
-            Vector2 p = view.Root.anchoredPosition;
-            float centerX = p.x + TokenW * 0.5f;
-            float top = BoardTop - p.y;
+            // Курсор обучения должен указывать на свободное место, а не на саму карточку.
+            var dimHint = UiKit.Rect(_pauseLayer, "DimHint", 760f, 760f, 400f, 60f);
+            Tutorial.Mark(dimHint, "battle.dim");
 
-            const float cardW = 460f;
-            const float cardH = 400f;
-            float cardX = Mathf.Clamp(centerX - cardW * 0.5f, 20f, W - cardW - 20f);
-            float cardY = top - cardH - 12f;
-            if (cardY < 100f) cardY = top + view.Height + 12f;
-            cardY = Mathf.Clamp(cardY, 100f, H - cardH - 20f);
+            // Карточка всегда выезжает сверху по центру, под верхней панелью.
+            const float cardW = 760f;
+            const float cardH = 520f;
+            const float cardX = (W - cardW) * 0.5f;
+            const float cardY = 104f;
 
             var panel = UiKit.Img(_pauseLayer, "UnitCard", cardX, cardY, cardW, cardH,
                 new Color(0.06f, 0.07f, 0.10f, 0.97f));
@@ -313,16 +318,19 @@ namespace AnimalArena
                 TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.Label(panel.transform, "Pause", "ПАУЗА", cardW - 140f, 18f, 120f, 26f, 14,
                 UiTheme.Accent, TextAnchor.MiddleRight, FontStyle.Bold);
-            UiKit.Label(panel.transform, "Sub",
-                view.Unit.Instance.Def.CategoryLabel + " · ур. " + view.Unit.Instance.Level,
-                20f, 48f, cardW - 40f, 22f, 14, UiTheme.Muted, TextAnchor.MiddleLeft);
 
-            var body = UiKit.Label(panel.transform, "Body", AnimalCardText.Build(view.Unit.Instance, false),
-                20f, 76f, cardW - 40f, 294f, 14, UiTheme.Text, TextAnchor.UpperLeft);
-            body.lineSpacing = 0.84f;
+            var stats = UiKit.Label(panel.transform, "Stats", AnimalCardText.BuildStats(view.Unit.Instance),
+                20f, 62f, 336f, 424f, 18, UiTheme.Text, TextAnchor.UpperLeft);
+            stats.lineSpacing = 0.8f;
+            UiKit.AllowShrink(stats, 13);
+
+            var skills = UiKit.Label(panel.transform, "Skills", AnimalCardText.BuildSkills(view.Unit.Instance),
+                372f, 62f, 368f, 424f, 18, UiTheme.Text, TextAnchor.UpperLeft);
+            skills.lineSpacing = 0.8f;
+            UiKit.AllowShrink(skills, 13);
 
             UiKit.Label(panel.transform, "CloseHint", "Клик вне карточки — закрыть",
-                20f, 374f, cardW - 40f, 18f, 12, UiTheme.Muted, TextAnchor.MiddleLeft);
+                20f, cardH - 26f, cardW - 40f, 18f, 12, UiTheme.Muted, TextAnchor.MiddleLeft);
 
             Tutorial.OnBattleCardOpened();
         }

@@ -82,12 +82,11 @@ namespace AnimalArena
                         : "лечит " + (level * 10) + "% макс. здоровья\nпосле боя серии";
                 case FarmBuilding.Stable:
                     return "боевых слотов: " + level + " / " + MaxLevel +
-                           (level <= 0 ? "\nбез стойла отряд = 0" : "\nкаждый уровень +1 слот");
+                           (level <= 0 ? "\nбез стойла отряд = 0" : "\n+1 слот за уровень");
                 case FarmBuilding.School:
                     return "+" + (level * 10) + "% опыта за бой";
                 default:
-                    return "животные в магазине:\nур. " + (level + 1) +
-                           (level <= 0 ? " (обычный)" : " (прокачанные)");
+                    return "животные в магазине:\nур. " + (level + 1);
             }
         }
 

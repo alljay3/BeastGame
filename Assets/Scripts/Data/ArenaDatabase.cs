@@ -13,7 +13,7 @@ namespace AnimalArena
             Level = level;
         }
 
-        public string Label { get { return Count + " × ур." + Level; } }
+        public string Label { get { return Count + " уровней " + Level; } }
     }
 
     public class ArenaLevel
@@ -28,10 +28,10 @@ namespace AnimalArena
                 string s = Battles.Count + " " + Plural(Battles.Count, "бой", "боя", "боёв") + ": ";
                 for (int i = 0; i < Battles.Count; i++)
                 {
-                    if (i > 0) s += " · ";
+                    if (i > 0) s += ", ";
                     s += Battles[i].Label;
                 }
-                return s;
+                return s + ".";
             }
         }
 

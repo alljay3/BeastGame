@@ -44,11 +44,9 @@ namespace AnimalArena
                 UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.Label(info.transform, "Tip",
                 "• Уровень — это серия боёв. Внутри серии здоровье животных сохраняется.\n" +
-                "• Ветеринарная станция на Ферме лечит между боями серии (10% макс. здоровья за уровень).\n" +
-                "• После победы в серии команда полностью исцеляется и открывается следующий уровень.\n" +
-                "• Пройденные уровни можно перепроходить для опыта и золота.\n" +
+                "• Ветеринарная станция на Ферме лечит между боями серии.\n" +
                 "• Победа на 5, 10 и 15 уровнях открывает уникальное животное.",
-                28f, 58f, 1716f, 190f, 19, UiTheme.Muted, TextAnchor.UpperLeft);
+                28f, 62f, 1716f, 180f, 19, UiTheme.Muted, TextAnchor.UpperLeft);
         }
 
         LevelCard BuildCard(ArenaLevel level, float x, float y, float w, float h)
@@ -57,15 +55,18 @@ namespace AnimalArena
             var bg = UiKit.Img(Root, "Arena_" + level.Index, x, y, w, h, UiTheme.Card);
             card.Background = bg;
 
-            UiKit.Label(bg.transform, "Num", "УРОВЕНЬ " + (level.Index + 1), 18f, 10f, w - 36f, 30f, 23,
+            var num = UiKit.Label(bg.transform, "Num", "УРОВЕНЬ " + (level.Index + 1), 18f, 8f, 150f, 30f, 23,
                 UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.AllowShrink(num, 17);
             if (BattleMath.IsUniqueArenaLevel(level.Index))
             {
-                UiKit.Label(bg.transform, "Unique", "◆ УНИКАЛЬНЫЙ", w - 154f, 12f, 136f, 24f, 13,
+                var unique = UiKit.Label(bg.transform, "Unique", "◆ УНИКАЛЬНЫЙ", 168f, 8f, w - 186f, 30f, 20,
                     UiTheme.Unique, TextAnchor.MiddleRight, FontStyle.Bold);
+                UiKit.AllowShrink(unique, 14);
             }
-            card.Summary = UiKit.Label(bg.transform, "Summary", level.Summary, 18f, 44f, w - 36f, 72f, 16,
+            card.Summary = UiKit.Label(bg.transform, "Summary", level.Summary, 18f, 42f, w - 36f, 84f, 24,
                 UiTheme.Muted, TextAnchor.UpperLeft);
+            UiKit.AllowShrink(card.Summary, 16);
             card.Status = UiKit.Label(bg.transform, "Status", "", 18f, h - 46f, w - 36f, 32f, 19,
                 UiTheme.Accent, TextAnchor.MiddleLeft, FontStyle.Bold);
 
@@ -101,7 +102,7 @@ namespace AnimalArena
                 else
                 {
                     card.Status.text = "ЗАКРЫТ";
-                    card.Status.color = UiTheme.Muted;
+                    card.Status.color = UiTheme.Bad;
                     card.Background.color = Color.Lerp(UiTheme.Card, UiTheme.Bg, 0.55f);
                 }
 
