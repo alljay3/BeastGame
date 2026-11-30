@@ -128,9 +128,9 @@ namespace AnimalArena
         /// <summary>
         /// Общий множитель пауз между событиями боя. Игрок всегда может ускорить
         /// бой кнопкой ×2/×4. Подобран так, чтобы полное прохождение на ×4
-        /// занимало ~40–55 минут (≈2.5 мин на бой на ×1).
+        /// занимало около 30 минут (≈1.5 мин на бой на ×1).
         /// </summary>
-        public const float BattlePaceScale = 4.30f;
+        public const float BattlePaceScale = 2.50f;
 
         // --- Лечение / ферма ---
         public const int VetMaxLevel = 5;

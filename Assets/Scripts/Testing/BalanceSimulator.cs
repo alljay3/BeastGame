@@ -19,7 +19,11 @@ namespace AnimalArena
             public AnimalCategory[] Composition = { AnimalCategory.Tank };
             public int TargetTeamSize = 5;
             public int GrindDifficulty = 1; // 1 = средний
-            public int GrindBattles = 2;    // после поражения: 2 боя в Подполье
+            /// <summary>
+            /// После поражения в серии игрок не получает награду за её бои,
+            /// поэтому качается в Подполье чуть дольше перед новой попыткой.
+            /// </summary>
+            public int GrindBattles = 3;
             public bool RandomComposition;
             /// <summary>Игрок выполняет подпольный контракт перед уровнями Арены 4+.</summary>
             public bool UseContracts = true;
@@ -732,6 +736,10 @@ namespace AnimalArena
                         ? 1f + GameConfig.UndergroundContractBonus
                         : 1f;
 
+                    // Текущая механика: награда Арены копится за бои серии и выдаётся
+                    // только после победы в серии. Поражение — без награды.
+                    var seriesRewards = new List<RewardInfo>();
+
                     for (int bi = 0; bi < levelDef.Battles.Count; bi++)
                     {
                         var participants = profile.GetTeamAlive();
@@ -740,7 +748,7 @@ namespace AnimalArena
                         var enemies = BattleMath.CreateArenaEnemies(level, levelDef.Battles[bi].Count,
                             levelDef.Battles[bi].Level, profile.TeamAverageLevel);
                         result.Seconds += Fight(profile, participants, enemies,
-                            GameConfig.ArenaXpMultiplier * contractMultiplier, true, result);
+                            GameConfig.ArenaXpMultiplier * contractMultiplier, true, result, seriesRewards);
                         guard++;
 
                         if (result.LastBattleWon)
@@ -759,6 +767,12 @@ namespace AnimalArena
                     {
                         bool firstClear = level >= profile.ArenaCleared;
                         bool contractUsed = profile.UndergroundContractReady;
+                        for (int r = 0; r < seriesRewards.Count; r++)
+                        {
+                            BattleMath.ApplyReward(profile, seriesRewards[r]);
+                            result.GoldEarned += seriesRewards[r].Gold;
+                        }
+                        seriesRewards.Clear();
                         profile.RestoreTeamFully();
                         profile.ArenaCleared = Mathf.Max(profile.ArenaCleared, level + 1);
 
@@ -775,7 +789,8 @@ namespace AnimalArena
                         break;
                     }
 
-                    // Проиграли серию — качаемся в Подполье.
+                    // Проиграли серию — награда за её бои не выдаётся, качаемся в Подполье.
+                    seriesRewards.Clear();
                     for (int g = 0; g < strategy.GrindBattles; g++)
                     {
                         if (guard >= MaxBattlesPerRun) break;
@@ -820,9 +835,11 @@ namespace AnimalArena
 
         /// <summary>
         /// Один бой: время, учёт статистики, награда. Возвращает длительность в секундах.
+        /// Для Арены награда не начисляется сразу, а складывается в pendingArenaRewards.
         /// </summary>
         static float Fight(PlayerProfile profile, List<AnimalInstance> participants,
-                           List<AnimalInstance> enemies, float multiplier, bool arena, Result result)
+                           List<AnimalInstance> enemies, float multiplier, bool arena, Result result,
+                           List<RewardInfo> pendingArenaRewards = null)
         {
             var engine = new BattleEngine(participants, enemies);
             float seconds = BattleMath.MeasureBattleSeconds(engine);
@@ -845,8 +862,16 @@ namespace AnimalArena
 
             if (engine.PlayerWon)
             {
-                var reward = BattleMath.Award(profile, participants, enemies, multiplier);
-                if (reward != null) result.GoldEarned += reward.Gold;
+                if (pendingArenaRewards != null)
+                {
+                    // Арена: награда выдаётся только после победы в серии.
+                    pendingArenaRewards.Add(BattleMath.CalculateReward(profile, participants, enemies, multiplier));
+                }
+                else
+                {
+                    var reward = BattleMath.Award(profile, participants, enemies, multiplier);
+                    if (reward != null) result.GoldEarned += reward.Gold;
+                }
             }
             return seconds;
         }

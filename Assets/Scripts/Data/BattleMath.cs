@@ -9,6 +9,10 @@ namespace AnimalArena
         public int Xp;
         public int Gold;
         public float XpMultiplier = 1f;
+        /// <summary>Сырой опыт до округления — чтобы делить его между участниками без потерь.</summary>
+        public float XpRaw;
+        /// <summary>Кому начислять опыт. Заполняется при расчёте и используется при выдаче.</summary>
+        public List<AnimalInstance> Participants = new List<AnimalInstance>();
         public readonly List<string> LevelUps = new List<string>();
     }
 
@@ -31,25 +35,48 @@ namespace AnimalArena
             return Mathf.RoundToInt(xp * GameConfig.GoldFromXpFactor);
         }
 
-        /// <summary>Начисляет золото в профиль и опыт участникам. Возвращает сводку для попапа.</summary>
-        public static RewardInfo Award(PlayerProfile profile, List<AnimalInstance> participants,
-                                       List<AnimalInstance> enemies, float multiplier, float xpBoost = 1f)
+        /// <summary>Считает награду, но не начисляет её. Нужно для Арены: награда выдаётся после серии.</summary>
+        public static RewardInfo CalculateReward(PlayerProfile profile, List<AnimalInstance> participants,
+                                                 List<AnimalInstance> enemies, float multiplier, float xpBoost = 1f)
         {
             // Бонус Школы применяется к итоговому опыту после всех множителей режима.
             float baseXp = TotalXp(enemies, multiplier) * (1f + profile.XpBonus);
             float boost = Mathf.Max(1f, xpBoost);
             float totalXp = baseXp * boost;
-            int gold = GoldFor(baseXp);
 
-            profile.Gold += gold;
-
-            var info = new RewardInfo { Xp = Mathf.RoundToInt(totalXp), Gold = gold, XpMultiplier = boost };
-            float perAnimal = totalXp / Mathf.Max(1, participants.Count);
-            for (int i = 0; i < participants.Count; i++)
+            return new RewardInfo
             {
-                int levels = participants[i].AddXp(perAnimal);
-                if (levels > 0) info.LevelUps.Add(Loc.F("reward.levelup", participants[i].Def.Name, participants[i].Level));
+                Xp = Mathf.RoundToInt(totalXp),
+                Gold = GoldFor(baseXp),
+                XpMultiplier = boost,
+                XpRaw = totalXp,
+                Participants = new List<AnimalInstance>(participants)
+            };
+        }
+
+        /// <summary>Начисляет золото и опыт из рассчитанной награды.</summary>
+        public static void ApplyReward(PlayerProfile profile, RewardInfo info)
+        {
+            if (info == null) return;
+
+            profile.Gold += info.Gold;
+            if (info.Participants == null || info.Participants.Count == 0) return;
+
+            float perAnimal = info.XpRaw / info.Participants.Count;
+            for (int i = 0; i < info.Participants.Count; i++)
+            {
+                int levels = info.Participants[i].AddXp(perAnimal);
+                if (levels > 0)
+                    info.LevelUps.Add(Loc.F("reward.levelup", info.Participants[i].Def.Name, info.Participants[i].Level));
             }
+        }
+
+        /// <summary>Начисляет золото в профиль и опыт участникам. Возвращает сводку для попапа.</summary>
+        public static RewardInfo Award(PlayerProfile profile, List<AnimalInstance> participants,
+                                       List<AnimalInstance> enemies, float multiplier, float xpBoost = 1f)
+        {
+            var info = CalculateReward(profile, participants, enemies, multiplier, xpBoost);
+            ApplyReward(profile, info);
             return info;
         }
 

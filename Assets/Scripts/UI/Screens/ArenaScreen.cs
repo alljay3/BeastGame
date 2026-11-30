@@ -88,7 +88,8 @@ namespace AnimalArena
                 var card = _cards[i];
                 bool cleared = card.Index < Game.Profile.ArenaCleared;
                 bool available = card.Index == Game.Profile.ArenaCleared;
-                bool unlocked = card.Index <= Game.Profile.ArenaCleared;
+                // Пройденные уровни больше не кликабельны: повторное прохождение запрещено.
+                bool unlocked = available;
 
                 if (cleared)
                 {

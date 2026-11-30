@@ -28,6 +28,9 @@ namespace AnimalArena
         BattleScreen _battle;
         ScreenBase _current;
 
+        /// <summary>Награды за бои текущей серии Арены. Выдаются только после победы в серии.</summary>
+        readonly List<RewardInfo> _arenaSeriesRewards = new List<RewardInfo>();
+
         RectTransform _popup;
         RectTransform _toastRoot;
         Text _toastText;
@@ -415,7 +418,7 @@ namespace AnimalArena
         }
 
         public void BeginBattle(string title, List<AnimalInstance> enemies, float xpMultiplier,
-                                Action<bool, RewardInfo> onFinished)
+                                Action<bool, RewardInfo> onFinished, bool awardOnWin = true)
         {
             var participants = Profile.GetTeamAlive();
             if (Profile.TeamCapacity == 0)
@@ -439,7 +442,13 @@ namespace AnimalArena
             _battle.Play(title, participants, enemies, delegate(bool won)
             {
                 RewardInfo info = null;
-                if (won) info = BattleMath.Award(Profile, participants, enemies, xpMultiplier, xpBoost);
+                if (won)
+                {
+                    // Для Арены награда только считается: выдадим её после победы в серии.
+                    info = awardOnWin
+                        ? BattleMath.Award(Profile, participants, enemies, xpMultiplier, xpBoost)
+                        : BattleMath.CalculateReward(Profile, participants, enemies, xpMultiplier, xpBoost);
+                }
 
                 // Страховка от софтлока: если все выбыли (победа ценой команды), поднимаем отряд.
                 if (Profile.TeamAliveCount == 0) Profile.RestoreTeamFully();
@@ -473,6 +482,12 @@ namespace AnimalArena
 
         public void StartArenaLevel(int levelIndex)
         {
+            if (levelIndex < Profile.ArenaCleared)
+            {
+                Sfx.PlayError();
+                Toast(Loc.T("toast.arena_cleared"));
+                return;
+            }
             if (levelIndex > Profile.ArenaCleared)
             {
                 Toast(Loc.T("toast.arena_locked"));
@@ -490,6 +505,7 @@ namespace AnimalArena
             // Новая серия Арены всегда начинается с полного здоровья.
             // Внутри серии здоровье сохраняется между боями.
             Profile.RestoreTeamFully();
+            _arenaSeriesRewards.Clear();
 
             Profile.ActiveArenaLevel = Mathf.Clamp(levelIndex, 0, ArenaDatabase.Levels.Count - 1);
             Profile.ActiveBattleIndex = 0;
@@ -521,7 +537,8 @@ namespace AnimalArena
             float contractBonus = Profile.UndergroundContractReady
                 ? 1f + GameConfig.UndergroundContractBonus
                 : 1f;
-            BeginBattle(title, enemies, GameConfig.ArenaXpMultiplier * contractBonus, OnArenaBattleFinished);
+            BeginBattle(title, enemies, GameConfig.ArenaXpMultiplier * contractBonus,
+                OnArenaBattleFinished, false);
         }
 
         void OnArenaBattleFinished(bool won, RewardInfo info)
@@ -532,6 +549,8 @@ namespace AnimalArena
 
             if (!won)
             {
+                // Поражение в серии — награды за отдельные бои не выдаются.
+                _arenaSeriesRewards.Clear();
                 Profile.RestoreTeamFully();
                 Profile.ActiveArenaLevel = -1;
                 Profile.ActiveBattleIndex = 0;
@@ -555,19 +574,22 @@ namespace AnimalArena
             }
 
             Profile.ApplyVetHeal(); // ветеринарная станция после каждого боя серии
+            if (info != null) _arenaSeriesRewards.Add(info);
 
             bool seriesDone = Profile.ActiveBattleIndex >= level.Battles.Count - 1;
             if (!seriesDone)
             {
                 Profile.ActiveBattleIndex++;
-                ShowPopup(Loc.T("arena.win_title"), RewardsText(info) + Loc.T("arena.next_battle_note"),
+                // Награда за отдельный бой не выдаётся — только после победы в серии.
+                ShowPopup(Loc.T("arena.win_title"), Loc.T("arena.next_battle_note"),
                     Loc.T("arena.next_battle"), StartNextArenaBattle, UiTheme.Good);
                 return;
             }
 
-            // Бой серии завершён, награда уже начислена — обучение можно считать пройденным.
+            // Серия пройдена — выдаём суммарную награду за все её бои.
             if (Tutorial.Active) Tutorial.Complete();
 
+            RewardInfo totalReward = ApplyArenaSeriesRewards();
             Profile.RestoreTeamFully(); // полное исцеление после серии
             bool firstClear = levelIndex >= Profile.ArenaCleared;
             if (firstClear) Profile.ArenaCleared = levelIndex + 1;
@@ -588,7 +610,7 @@ namespace AnimalArena
                 }
             }
 
-            string body = RewardsText(info);
+            string body = RewardsText(totalReward);
             if (granted.Count > 0)
             {
                 body += Loc.F("arena.unique_reward", string.Join(", ", granted.ToArray()));
@@ -596,6 +618,23 @@ namespace AnimalArena
 
             ShowPopup(Loc.F("arena.level_cleared_title", levelIndex + 1), body,
                 Loc.T("arena.to_arena"), ShowArena, UiTheme.Accent);
+        }
+
+        /// <summary>Выдаёт накопленную награду за серию и возвращает её сумму для попапа.</summary>
+        RewardInfo ApplyArenaSeriesRewards()
+        {
+            var total = new RewardInfo();
+            for (int i = 0; i < _arenaSeriesRewards.Count; i++)
+            {
+                var part = _arenaSeriesRewards[i];
+                BattleMath.ApplyReward(Profile, part);
+                total.Xp += part.Xp;
+                total.Gold += part.Gold;
+                total.XpMultiplier = Mathf.Max(total.XpMultiplier, part.XpMultiplier);
+                total.LevelUps.AddRange(part.LevelUps);
+            }
+            _arenaSeriesRewards.Clear();
+            return total;
         }
 
         // --- Подпольные бои ---
