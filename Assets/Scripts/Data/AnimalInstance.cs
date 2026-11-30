@@ -10,7 +10,7 @@ namespace AnimalArena
         public float Xp;
         public float CurrentHP;
         public float CurrentStamina;
-        /// <summary>Уровень, на котором животное получено (покупка/награда). Нужен для честной продажи.</summary>
+        /// <summary>Уровень, на котором животное получено (покупка/награда). Оставлено для совместимости сохранений.</summary>
         public int AcquiredLevel = 1;
 
         public AnimalInstance(AnimalDefinition def)
@@ -36,17 +36,12 @@ namespace AnimalArena
         }
 
         /// <summary>
-        /// Цена продажи: 50% базовой цены за каждый уровень, начиная с уровня получения.
-        /// Купленное сразу прокачанным (Питомник) животное продаётся без наценки —
-        /// иначе получался бы бесконечный доход «купил 6 ур. → продал за 3 цены».
+        /// Цена продажи: ровно 50% базовой цены животного — всегда, на любом уровне
+        /// и независимо от того, как животное получено (покупка, Питомник, награда).
         /// </summary>
         public int SellPrice
         {
-            get
-            {
-                int gained = Mathf.Max(0, Level - AcquiredLevel);
-                return Mathf.Max(1, Mathf.RoundToInt(Def.Price * 0.5f * (1 + gained)));
-            }
+            get { return Mathf.Max(1, Mathf.RoundToInt(Def.Price * 0.5f)); }
         }
 
         public float HpPercent

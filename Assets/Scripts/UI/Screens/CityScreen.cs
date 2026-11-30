@@ -32,10 +32,10 @@ namespace AnimalArena
             BuildSoundToggle();
 
             // Здания на картинке: амбар = ферма, лавка = магазин, яма = подполье, камень = арена.
-            AddSpot("ФЕРМА", 150f, 112f, 366f, 282f, Game.ShowFarm);
-            AddSpot("МАГАЗИН", 1284f, 159f, 413f, 282f, Game.ShowShop);
-            AddSpot("ПОДПОЛЬНЫЕ БОИ", 131f, 581f, 450f, 375f, Game.ShowUnderground);
-            AddSpot("АРЕНА", 1265f, 478f, 451f, 366f, Game.ShowArena);
+            AddSpot("ФЕРМА", 150f, 112f, 366f, 282f, Game.ShowFarm, "city.farm");
+            AddSpot("МАГАЗИН", 1284f, 159f, 413f, 282f, Game.ShowShop, "city.shop");
+            AddSpot("ПОДПОЛЬНЫЕ БОИ", 131f, 581f, 450f, 375f, Game.ShowUnderground, "city.underground");
+            AddSpot("АРЕНА", 1265f, 478f, 451f, 366f, Game.ShowArena, "city.arena");
 
             // Подсказка внизу слева.
             UiKit.Img(Root, "HintBg", 24f, 984f, 700f, 56f, new Color(0f, 0f, 0f, 0.42f));
@@ -101,7 +101,7 @@ namespace AnimalArena
             hit.HoverExit = delegate { bg.color = baseColor; };
         }
 
-        void AddSpot(string title, float x, float y, float w, float h, Action onClick)
+        void AddSpot(string title, float x, float y, float w, float h, Action onClick, string tutorialId)
         {
             var spot = new Hotspot
             {
@@ -124,6 +124,7 @@ namespace AnimalArena
             hit.Click = onClick;
             hit.HoverEnter = delegate { ShowSpot(spot); };
             hit.HoverExit = delegate { HideSpot(spot); };
+            Tutorial.Mark(hit, tutorialId);
 
             SetSpotVisible(spot, false);
             _spots.Add(spot);

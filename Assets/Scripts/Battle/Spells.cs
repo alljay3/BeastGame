@@ -23,6 +23,8 @@ namespace AnimalArena
         // Защита
         public float Absorb;
         public float Counter;
+        /// <summary>Доля исходной атаки противника, которая возвращается ему при защите (склизкие).</summary>
+        public float CounterOfIncoming;
         public float DodgeMultiplier;
         public float IncomingHitMultiplier;
         public bool FirstAttackMiss;
@@ -111,9 +113,11 @@ namespace AnimalArena
                     break;
                 default:
                     spell.Name = "Слизь";
-                    spell.Description = "Поглощает 30% урона, уворот +30%. Слизь гасит удары и утекает от них.";
+                    spell.Description = "Поглощает 30% урона, уворот +30%. При защите наносит " +
+                                        "противнику 20% от его исходной атаки.";
                     spell.Absorb = 0.3f;
                     spell.DodgeMultiplier = 1.3f;
+                    spell.CounterOfIncoming = 0.2f;
                     break;
             }
             spell.IncomingHitMultiplier = 1f;

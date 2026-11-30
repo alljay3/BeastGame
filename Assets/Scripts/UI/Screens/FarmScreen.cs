@@ -49,6 +49,7 @@ namespace AnimalArena
                 float x = 21f + (i % 5) * SlotStep;
                 float y = 52f + (i / 5) * SlotStep;
                 _storageViews[i] = AnimalSlotView.Create(this, inventory.rectTransform, SlotKind.Storage, i, x, y, SlotSize);
+                Tutorial.Mark(_storageViews[i].Hit, "farm.storage." + i);
             }
 
             // --- Резерв уникальных ---
@@ -78,6 +79,7 @@ namespace AnimalArena
             {
                 _teamViews[i] = AnimalSlotView.Create(this, team.rectTransform, SlotKind.Team, i,
                     21f + i * SlotStep, 44f, SlotSize);
+                Tutorial.Mark(_teamViews[i].Hit, "farm.team." + i);
             }
 
             // --- Детали животного ---
@@ -130,6 +132,8 @@ namespace AnimalArena
 
             card.Button = UiKit.Button(bg.transform, "УЛУЧШИТЬ", 12f, 196f, w - 24f, 46f, UiTheme.PanelAlt,
                 delegate { Game.TryUpgradeBuilding(card.Type); }, 16);
+
+            if (type == FarmBuilding.Stable) Tutorial.Mark(card.Button.Hit, "farm.upgrade.stable");
 
             return card;
         }
@@ -220,7 +224,7 @@ namespace AnimalArena
             int price = Game.GetSellPrice(animal);
             Game.ShowPopup("ПРОДАТЬ ЖИВОТНОЕ?",
                 animal.Def.Name + ", уровень " + animal.Level + "\n\n" +
-                "Цена продажи: " + price + " золота\n(50% базовой цены за уровень, начиная с уровня получения)\n\n" +
+                "Цена продажи: " + price + " золота\n(всегда 50% базовой цены)\n\n" +
                 "Действие необратимо.",
                 "ПРОДАТЬ " + price,
                 delegate
@@ -335,7 +339,7 @@ namespace AnimalArena
                    "Стойло даёт боевые слоты: 1 на старте и +1 за каждый уровень. " +
                    "Питомник продаёт животных сразу прокачанными, Школа даёт +10…50% опыта, " +
                    "Ветеринар лечит после боёв.\n\n" +
-                   "Продажа: 50% базовой цены за уровень, начиная с уровня получения.</color>";
+                   "Продажа: всегда 50% базовой цены животного.</color>";
         }
 
         string BuildEmptyUniqueHint(int index)

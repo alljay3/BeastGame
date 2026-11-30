@@ -64,7 +64,7 @@ namespace AnimalArena
                 {
                     float playerHp = HpFraction(Players);
                     float enemyHp = HpFraction(Enemies);
-                    Finish(playerHp >= enemyHp ? BattleSide.Player : BattleSide.Enemy, "Лимит раундов: победа по остатку HP");
+                    Finish(playerHp >= enemyHp ? BattleSide.Player : BattleSide.Enemy, "Лимит раундов: победа по остатку здоровья");
                     yield return new BattleEvent
                     {
                         Type = BattleEventType.Finished,
@@ -79,7 +79,7 @@ namespace AnimalArena
                 {
                     float playerHp = HpFraction(Players);
                     float enemyHp = HpFraction(Enemies);
-                    Finish(playerHp >= enemyHp ? BattleSide.Player : BattleSide.Enemy, "Бой затянулся: победа по остатку HP");
+                    Finish(playerHp >= enemyHp ? BattleSide.Player : BattleSide.Enemy, "Бой затянулся: победа по остатку здоровья");
                     yield return new BattleEvent
                     {
                         Type = BattleEventType.Finished,
@@ -283,7 +283,8 @@ namespace AnimalArena
 
                 target.Instance.Damage(damage);
                 if (damage > 0.01f) _damageThisRound = true;
-                float counter = absorbed * target.CounterRatio;
+                // Контратака: доля поглощённого (танк/черепаха) + доля исходной атаки (склизкие).
+                float counter = absorbed * target.CounterRatio + rawDamage * target.CounterOfIncoming;
                 if (counter > 0.01f)
                 {
                     unit.Instance.Damage(counter);

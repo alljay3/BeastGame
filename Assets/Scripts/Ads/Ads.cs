@@ -210,6 +210,9 @@ namespace AnimalArena
         /// <summary>Показать полноэкранную рекламу, если не истёк 5-минутный кулдаун.</summary>
         public static bool TryShowInterstitial()
         {
+            // Во время обучения реклама не показывается: она ломает сценарий.
+            if (Tutorial.Active) return false;
+
             var ads = Instance;
             return ads != null && ads.ShowInterstitialInternal();
         }

@@ -17,6 +17,8 @@ namespace AnimalArena
         public Sprite adIcon;
         public Sprite soundOn;
         public Sprite soundOff;
+        /// <summary>Значок курсора для обучения (Assets/Sprites/temp/tap.png).</summary>
+        public Sprite tap;
         public Sprite[] buildingSprites = new Sprite[0];
 
         public Sprite GetAnimal(string id)

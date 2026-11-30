@@ -33,6 +33,13 @@ namespace AnimalArena
             Selection.activeGameObject = null;
             Debug.Log("Открой Play Mode: UI Animal Arena создаётся автоматически.");
         }
+
+        [MenuItem("Tools/Animal Arena/Сбросить обучение")]
+        public static void ResetTutorial()
+        {
+            Tutorial.ResetProgressFlag();
+            Debug.Log("Обучение сброшено: следующий запуск начнётся с самого начала.");
+        }
     }
 }
 #endif

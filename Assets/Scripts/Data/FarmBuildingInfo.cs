@@ -79,7 +79,7 @@ namespace AnimalArena
                 case FarmBuilding.Vet:
                     return level <= 0
                         ? "не построена\nлечение после боя"
-                        : "лечит " + (level * 10) + "% макс. HP\nпосле боя серии";
+                        : "лечит " + (level * 10) + "% макс. здоровья\nпосле боя серии";
                 case FarmBuilding.Stable:
                     return "боевых слотов: " + level + " / " + MaxLevel +
                            (level <= 0 ? "\nбез стойла отряд = 0" : "\nкаждый уровень +1 слот");

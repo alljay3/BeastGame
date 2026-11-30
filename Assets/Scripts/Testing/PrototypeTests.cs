@@ -192,7 +192,7 @@ namespace AnimalArena
             Check(turtle.SellPrice == 190, "Продажа 1 ур. = 50% базовой цены (190)");
 
             turtle.Level = 3;
-            Check(turtle.SellPrice == 570, "Продажа 3 ур. = 50% × 3 (570)");
+            Check(turtle.SellPrice == 190, "Продажа 3 ур. — та же 50% базовой цены (190)");
 
             var profile = new PlayerProfile { Gold = 0 };
             profile.AddToStorage(turtle);
@@ -203,7 +203,7 @@ namespace AnimalArena
 
             profile.AddToStorage(new AnimalInstance(AnimalDatabase.Get("frog")));
             int price = profile.SellAnimal(new SlotRef(SlotKind.Storage, 0));
-            Check(price == 570 && profile.Gold == 570, "Продажа начисляет золото");
+            Check(price == 190 && profile.Gold == 190, "Продажа начисляет золото");
             Check(profile.Storage[0] == null, "Слот освобождается после продажи");
             Check(profile.SellAnimal(new SlotRef(SlotKind.Storage, 0)) == 0, "Продажа пустого слота = 0 золота");
 
@@ -214,13 +214,13 @@ namespace AnimalArena
             Check(withUnique.CanSellAnimal(new SlotRef(SlotKind.Storage, 0)),
                 "При наличии уникального последнее обычное можно продать");
 
-            // Питомник: купленное сразу 6 уровня продаётся без наценки (иначе бесконечные деньги).
+            // Питомник: цена продажи не зависит от уровня — всегда 50% базовой.
             var fromKennel = AnimalInstance.CreateForPlayer(AnimalDatabase.Get("turtle"), 6);
             Check(fromKennel.Level == 6 && fromKennel.AcquiredLevel == 6, "Питомник: животное сразу 6 ур.");
-            Check(fromKennel.SellPrice == 190, "Купленное 6 ур. продаётся без наценки (190)");
+            Check(fromKennel.SellPrice == 190, "Купленное 6 ур. продаётся за 50% базовой (190)");
 
             fromKennel.Level = 8;
-            Check(fromKennel.SellPrice == 570, "Наценка только за уровни, полученные после покупки");
+            Check(fromKennel.SellPrice == 190, "Прокачка не повышает цену продажи (190)");
         }
 
         static void CheckBuildings()

@@ -20,8 +20,24 @@ namespace AnimalArena
         public static readonly Color Defend = Hex("#3FA7D6");
         public static readonly Color Unique = Hex("#C77DFF");
         public static readonly Color HpBar = Hex("#4FBF6A");
-        public static readonly Color StaminaBar = Hex("#E0A030");
+        public static readonly Color StaminaBar = Hex(StatStaminaHex);
         public static readonly Color Locked = Hex("#39414F");
+
+        // --- Цвета статов (единые для карточек, магазина и боя) ---
+        /// <summary>Здоровье (ХП) — красный.</summary>
+        public const string StatHealthHex = "#E5484D";
+        /// <summary>Выносливость — светло-оранжевый.</summary>
+        public const string StatStaminaHex = "#FFB35C";
+        /// <summary>Сила — розовый.</summary>
+        public const string StatStrengthHex = "#FF7FB8";
+        /// <summary>Ловкость — зелёный.</summary>
+        public const string StatAgilityHex = "#57C96B";
+
+        public static readonly Color StatHealth = Hex(StatHealthHex);
+        public static readonly Color StatStamina = Hex(StatStaminaHex);
+        public static readonly Color StatStrength = Hex(StatStrengthHex);
+        public static readonly Color StatAgility = Hex(StatAgilityHex);
+
         public static readonly Color ReservedFrame = Hex("#C43B3B");
         public static readonly Color ReservedBody = Hex("#33181B");
         public static readonly Color ReservedText = Hex("#E8797A");

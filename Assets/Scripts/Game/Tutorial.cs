@@ -1,0 +1,491 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace AnimalArena
+{
+    /// <summary>
+    /// Якорь обучения: к центру этого RectTransform обучение ставит значок курсора.
+    /// Якорь активен только пока активен его GameObject, поэтому достаточно повесить его
+    /// на элемент экрана — скрытые экраны автоматически перестают участвовать.
+    /// </summary>
+    public class TutorialAnchor : MonoBehaviour
+    {
+        public string Id;
+        public RectTransform Rect;
+
+        static readonly List<TutorialAnchor> All = new List<TutorialAnchor>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            All.Clear();
+        }
+
+        void Awake()
+        {
+            Rect = transform as RectTransform;
+        }
+
+        void OnEnable()
+        {
+            if (!All.Contains(this)) All.Add(this);
+        }
+
+        void OnDisable()
+        {
+            All.Remove(this);
+        }
+
+        /// <summary>Последний зарегистрированный (самый верхний) активный якорь с таким id.</summary>
+        public static TutorialAnchor Find(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            for (int i = All.Count - 1; i >= 0; i--)
+            {
+                var anchor = All[i];
+                if (anchor == null)
+                {
+                    All.RemoveAt(i);
+                    continue;
+                }
+                if (anchor.Id == id && anchor.isActiveAndEnabled && anchor.Rect != null) return anchor;
+            }
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Пошаговое обучение со значком курсора.
+    ///
+    /// Сценарий: ферма → Стойло 2 ур. → магазин → черепаха → перетаскивание в боевой слот →
+    /// арена → бой → клик по животному противника → клик по экрану → конец боя.
+    /// Пока обучение не пройдено, прогресс при запуске обнуляется и обучение идёт с начала.
+    /// Все прочие элементы интерфейса на время обучения заблокированы.
+    /// </summary>
+    public static class Tutorial
+    {
+        public const string PrefsKey = "AnimalArena.Tutorial.Completed.v1";
+        public const string PopupOkId = "popup.ok";
+
+        // id элементов, на которые можно нажимать/указывать
+        const string CityFarm = "city.farm";
+        const string CityShop = "city.shop";
+        const string CityArena = "city.arena";
+        const string ScreenBack = "screen.back";
+        const string FarmStable = "farm.upgrade.stable";
+        const string FarmStorage0 = "farm.storage.0";
+        const string FarmTeam0 = "farm.team.0";
+        const string ShopTurtle = "shop.animal.turtle";
+        const string ArenaLevel0 = "arena.level.0";
+        const string BattleEnemy = "battle.enemy";
+        const string BattleDim = "battle.dim";
+
+        enum Step
+        {
+            ClickFarm = 0,
+            BuildStable,
+            GoToShop,
+            BuyTurtle,
+            ToTeam,
+            DragToTeam,
+            GoToArena,
+            StartFight,
+            ClickEnemy,
+            CloseCard,
+            WatchBattle
+        }
+
+        sealed class StepInfo
+        {
+            public Step Step;
+            public string Caption;
+            public string[] Pointers;
+            public string[] Allowed;
+
+            public StepInfo(Step step, string caption, string[] pointers, string[] allowed)
+            {
+                Step = step;
+                Caption = caption;
+                Pointers = pointers;
+                Allowed = allowed;
+            }
+        }
+
+        static readonly StepInfo[] Steps =
+        {
+            new StepInfo(Step.ClickFarm, "Нажми на Ферму",
+                new[] { CityFarm }, new[] { CityFarm }),
+
+            new StepInfo(Step.BuildStable, "Построй Стойло 2-го уровня",
+                new[] { FarmStable }, new[] { FarmStable }),
+
+            new StepInfo(Step.GoToShop, "Зайди в Магазин",
+                new[] { ScreenBack, CityShop }, new[] { ScreenBack, CityShop }),
+
+            new StepInfo(Step.BuyTurtle, "Купи Черепаху",
+                new[] { ShopTurtle }, new[] { ShopTurtle }),
+
+            new StepInfo(Step.ToTeam, "Вернись на Ферму",
+                new[] { ScreenBack, CityFarm }, new[] { ScreenBack, CityFarm }),
+
+            new StepInfo(Step.DragToTeam, "Перетащи черепаху в боевой слот",
+                new[] { FarmTeam0 }, new[] { FarmTeam0, FarmStorage0 }),
+
+            new StepInfo(Step.GoToArena, "Открой Арену",
+                new[] { ScreenBack, CityArena }, new[] { ScreenBack, CityArena }),
+
+            new StepInfo(Step.StartFight, "Начни бой на 1 уровне",
+                new[] { ArenaLevel0 }, new[] { ArenaLevel0 }),
+
+            new StepInfo(Step.ClickEnemy, "Нажми на животное противника",
+                new[] { BattleEnemy }, new[] { BattleEnemy }),
+
+            new StepInfo(Step.CloseCard, "Нажми в любом месте, чтобы продолжить бой",
+                new[] { BattleDim }, new[] { BattleDim }),
+
+            new StepInfo(Step.WatchBattle, "Дождись конца боя и получи награду",
+                new string[0], new[] { "battle.speed" })
+        };
+
+        public static bool Active { get; private set; }
+
+        /// <summary>
+        /// В обучении бой стоит на паузе, пока игрок не откроет карточку противника
+        /// и не закроет её: так новичок гарантированно увидит подсказки, а не конец боя.
+        /// </summary>
+        public static bool BattleHeld
+        {
+            get { return Active && _index < (int)Step.WatchBattle; }
+        }
+
+        /// <summary>Номер текущего шага (с нуля) — для отладки и автотестов.</summary>
+        public static int CurrentStepIndex { get { return _index; } }
+
+        /// <summary>Количество шагов обучения.</summary>
+        public static int StepCount { get { return Steps.Length; } }
+
+        public static bool IsCompleted
+        {
+            get { return PlayerPrefs.GetInt(PrefsKey, 0) == 1; }
+        }
+
+        static GameRoot _game;
+        static PlayerProfile _profile;
+        static RectTransform _layer;
+        static RectTransform _pointer;
+        static Image _pointerImage;
+        static RectTransform _banner;
+        static Text _caption;
+        static int _index;
+
+        // --- Жизненный цикл ---
+
+        /// <summary>Запуск обучения. pending = прогресс обнулён и обучение нужно пройти с начала.</summary>
+        public static void Begin(GameRoot game, bool pending)
+        {
+            _game = game;
+            _profile = game != null ? game.Profile : null;
+            _index = 0;
+            Active = pending;
+
+            if (!Active)
+            {
+                HidePointer();
+                return;
+            }
+
+            EnsureUi();
+            RefreshCaption();
+            RefreshPointer();
+        }
+
+        /// <summary>Пересоздание UI обучения после domain reload.</summary>
+        public static void Rebind(GameRoot game)
+        {
+            _game = game;
+            _layer = null;
+            _pointer = null;
+            _pointerImage = null;
+            _banner = null;
+            _caption = null;
+            if (Active) EnsureUi();
+        }
+
+        public static void Tick()
+        {
+            if (!Active) return;
+
+            EnsureUi();
+            PollConditions();
+            RefreshPointer();
+
+            if (_pointer != null)
+            {
+                float t = Time.unscaledTime;
+                float pulse = 1f + Mathf.Sin(t * 5.5f) * 0.09f;
+                _pointer.localScale = new Vector3(pulse, pulse, 1f);
+            }
+        }
+
+        /// <summary>Смена экрана — часть шагов завершается именно переходом.</summary>
+        public static void OnScreenShown(string screenName)
+        {
+            if (!Active) return;
+
+            switch (Steps[_index].Step)
+            {
+                case Step.ClickFarm:
+                    if (screenName == "FarmScreen") SetStep(Step.BuildStable);
+                    break;
+                case Step.GoToShop:
+                    if (screenName == "ShopScreen") SetStep(Step.BuyTurtle);
+                    break;
+                case Step.ToTeam:
+                    if (screenName == "FarmScreen") SetStep(Step.DragToTeam);
+                    break;
+                case Step.GoToArena:
+                    if (screenName == "ArenaScreen") SetStep(Step.StartFight);
+                    break;
+                case Step.StartFight:
+                    if (screenName == "BattleScreen") SetStep(Step.ClickEnemy);
+                    break;
+            }
+
+            RefreshPointer();
+        }
+
+        /// <summary>Открыта карточка животного в бою.</summary>
+        public static void OnBattleCardOpened()
+        {
+            if (!Active) return;
+            if (Steps[_index].Step == Step.ClickEnemy) SetStep(Step.CloseCard);
+        }
+
+        /// <summary>Карточка животного в бою закрыта.</summary>
+        public static void OnBattleCardClosed()
+        {
+            if (!Active) return;
+            if (Steps[_index].Step == Step.CloseCard) SetStep(Step.WatchBattle);
+        }
+
+        /// <summary>Бой завершён (победа или поражение в обучении) — обучение пройдено.</summary>
+        public static void Complete()
+        {
+            if (!Active) return;
+
+            Active = false;
+            PlayerPrefs.SetInt(PrefsKey, 1);
+            PlayerPrefs.Save();
+
+            HidePointer();
+            if (_banner != null) _banner.gameObject.SetActive(false);
+
+            if (GameRoot.Instance != null) GameRoot.Instance.Toast("Обучение пройдено!");
+            SaveManager.SaveNow();
+        }
+
+        public static void ResetProgressFlag()
+        {
+            PlayerPrefs.DeleteKey(PrefsKey);
+            PlayerPrefs.Save();
+        }
+
+        // --- Блокировка «всего лишнего» ---
+
+        /// <summary>true — элемент нельзя нажимать во время обучения.</summary>
+        public static bool Blocks(UiInteractive target)
+        {
+            if (!Active || target == null) return false;
+
+            string id = target.TutorialId;
+            if (id == PopupOkId) return false; // попапы (например, поражение) всегда можно закрыть
+            if (string.IsNullOrEmpty(id)) return true;
+
+            var allowed = Steps[_index].Allowed;
+            for (int i = 0; i < allowed.Length; i++)
+            {
+                if (allowed[i] == id) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Помечает интерактивный элемент как цель/якорь обучения.</summary>
+        public static void Mark(UiInteractive hit, string id)
+        {
+            if (hit == null) return;
+            hit.TutorialId = id;
+            var anchor = hit.gameObject.GetComponent<TutorialAnchor>();
+            if (anchor == null) anchor = hit.gameObject.AddComponent<TutorialAnchor>();
+            anchor.Id = id;
+        }
+
+        /// <summary>Помечает просто прямоугольник (без клика) как якорь обучения.</summary>
+        public static void Mark(RectTransform rect, string id)
+        {
+            if (rect == null) return;
+            var anchor = rect.gameObject.GetComponent<TutorialAnchor>();
+            if (anchor == null) anchor = rect.gameObject.AddComponent<TutorialAnchor>();
+            anchor.Id = id;
+        }
+
+        // --- Внутреннее ---
+
+        static void SetStep(Step step)
+        {
+            _index = (int)step;
+            RefreshCaption();
+            RefreshPointer();
+        }
+
+        static void PollConditions()
+        {
+            if (_profile == null) return;
+
+            switch (Steps[_index].Step)
+            {
+                case Step.BuildStable:
+                    if (_profile.StableLevel >= 2) SetStep(Step.GoToShop);
+                    break;
+
+                case Step.BuyTurtle:
+                    if (OwnsTurtle()) SetStep(Step.ToTeam);
+                    break;
+
+                case Step.DragToTeam:
+                    if (TurtleInTeam()) SetStep(Step.GoToArena);
+                    break;
+            }
+        }
+
+        static bool OwnsTurtle()
+        {
+            if (_profile == null) return false;
+            foreach (var animal in _profile.AllOwned)
+            {
+                if (animal != null && animal.Def != null && animal.Def.Id == "turtle") return true;
+            }
+            return false;
+        }
+
+        static bool TurtleInTeam()
+        {
+            if (_profile == null) return false;
+            int capacity = _profile.TeamCapacity;
+            for (int i = 0; i < capacity && i < _profile.Team.Length; i++)
+            {
+                var animal = _profile.Team[i];
+                if (animal != null && animal.Def != null && animal.Def.Id == "turtle") return true;
+            }
+            return false;
+        }
+
+        // --- Отрисовка ---
+
+        static void EnsureUi()
+        {
+            if (_game == null) return;
+
+            var layer = _game.TutorialLayer;
+            if (layer == null) return;
+
+            if (_layer != layer)
+            {
+                _layer = layer;
+                _pointer = null;
+                _pointerImage = null;
+                _banner = null;
+                _caption = null;
+            }
+
+            if (_pointer == null) BuildPointer();
+            if (_banner == null) BuildBanner();
+        }
+
+        static void BuildPointer()
+        {
+            var sprite = GameArt.Tap;
+            if (sprite != null)
+            {
+                var image = UiKit.ImgSprite(_layer, "TutorialPointer", 0f, 0f, 110f, 140f, sprite, true);
+                _pointerImage = image;
+                _pointer = image.rectTransform;
+            }
+            else
+            {
+                // Страховка: если спрайт не собран в библиотеке — пульсирующий кружок.
+                var image = UiKit.CircleImg(_layer, "TutorialPointer", 0f, 0f, 96f, UiTheme.Accent);
+                _pointerImage = image;
+                _pointer = image.rectTransform;
+                UiKit.Label(_pointer, "Mark", "!", 0f, 0f, 96f, 96f, 54, UiTheme.Bg,
+                    TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+
+            _pointer.anchorMin = new Vector2(0.5f, 0.5f);
+            _pointer.anchorMax = new Vector2(0.5f, 0.5f);
+            _pointer.pivot = new Vector2(0.5f, 0.5f);
+            _pointer.gameObject.SetActive(false);
+        }
+
+        static void BuildBanner()
+        {
+            var bg = UiKit.Img(_layer, "TutorialBanner", 380f, 966f, 1160f, 96f,
+                UiTheme.Alpha(UiTheme.Card, 0.96f));
+            _banner = bg.rectTransform;
+
+            UiKit.Img(_banner, "Accent", 0f, 0f, 1160f, 4f, UiTheme.Accent, false);
+            UiKit.Label(_banner, "Tag", "ОБУЧЕНИЕ", 20f, 10f, 220f, 26f, 16, UiTheme.Accent,
+                TextAnchor.MiddleLeft, FontStyle.Bold);
+            _caption = UiKit.Label(_banner, "Caption", "", 20f, 34f, 1120f, 52f, 26, UiTheme.Text,
+                TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.AllowShrink(_caption, 16);
+
+            _banner.gameObject.SetActive(false);
+        }
+
+        static void RefreshCaption()
+        {
+            if (_banner == null || _caption == null) return;
+            var info = Steps[Mathf.Clamp(_index, 0, Steps.Length - 1)];
+            _caption.text = (_index + 1) + "/" + Steps.Length + "   " + info.Caption;
+            _banner.gameObject.SetActive(Active);
+        }
+
+        static void RefreshPointer()
+        {
+            if (!Active)
+            {
+                HidePointer();
+                return;
+            }
+
+            EnsureUi();
+            if (_pointer == null) return;
+
+            var info = Steps[Mathf.Clamp(_index, 0, Steps.Length - 1)];
+            TutorialAnchor anchor = null;
+            for (int i = 0; i < info.Pointers.Length; i++)
+            {
+                anchor = TutorialAnchor.Find(info.Pointers[i]);
+                if (anchor != null) break;
+            }
+
+            if (anchor == null)
+            {
+                HidePointer();
+                return;
+            }
+
+            Vector3 world = anchor.Rect.TransformPoint(anchor.Rect.rect.center);
+            Vector2 local = _layer.InverseTransformPoint(world);
+            _pointer.anchoredPosition = local;
+            _pointer.gameObject.SetActive(true);
+            if (_pointerImage != null) _pointerImage.raycastTarget = false;
+        }
+
+        static void HidePointer()
+        {
+            if (_pointer != null) _pointer.gameObject.SetActive(false);
+        }
+    }
+}

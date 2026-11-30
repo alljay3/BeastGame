@@ -56,6 +56,12 @@ namespace AnimalArena
             get { return Library != null ? Library.soundOff : null; }
         }
 
+        /// <summary>Значок курсора обучения (tap.png).</summary>
+        public static Sprite Tap
+        {
+            get { return Library != null ? Library.tap : null; }
+        }
+
         public static Sprite Building(FarmBuilding building)
         {
             return Library != null ? Library.GetBuilding((int)building) : null;

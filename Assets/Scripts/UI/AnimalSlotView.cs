@@ -15,6 +15,7 @@ namespace AnimalArena
         [System.NonSerialized] public FarmScreen Screen;
         public SlotKind Kind;
         public int Index;
+        public UiInteractive Hit;
 
         Image _frame;
         Image _body;
@@ -60,6 +61,7 @@ namespace AnimalArena
             hit.DropTarget = view;
             hit.HoverEnter = delegate { view._hovered = true; view.ApplyFrame(); };
             hit.HoverExit = delegate { view._hovered = false; view.ApplyFrame(); };
+            view.Hit = hit;
             return view;
         }
 

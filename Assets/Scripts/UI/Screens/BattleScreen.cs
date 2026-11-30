@@ -79,8 +79,8 @@ namespace AnimalArena
                 UiTheme.Bad, TextAnchor.MiddleRight, FontStyle.Bold);
 
             _board = UiKit.Rect(Root, "Board", 0f, BoardTop, W, BoardHeight);
-            UiKit.Label(_board, "Vs", "VS", 860f, 320f, 200f, 80f, 44, UiTheme.Alpha(UiTheme.Muted, 0.35f),
-                TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiKit.Label(_board, "Vs", "ПРОТИВ", 860f, 320f, 200f, 80f, 30,
+                UiTheme.Alpha(UiTheme.Muted, 0.35f), TextAnchor.MiddleCenter, FontStyle.Bold);
 
             _fx = UiKit.Rect(Root, "Fx", 0f, 0f, W, H);
 
@@ -97,6 +97,7 @@ namespace AnimalArena
             var speed = UiKit.Button(Root, "СКОРОСТЬ ×1", 1420f, 900f, 360f, 60f, UiTheme.PanelAlt,
                 CycleSpeed, 24);
             _speedCaption = speed.Caption;
+            Tutorial.Mark(speed.Hit, "battle.speed");
         }
 
         public void Play(string title, List<AnimalInstance> playerTeam, List<AnimalInstance> enemies,
@@ -113,7 +114,8 @@ namespace AnimalArena
             _title.text = title;
             _roundText.text = "РАУНД 0";
             _log.text = "Бой начинается…";
-            _speed = 1f;
+            // Обучающий бой не должен тянуться: сразу ×2, игрок может ускорить до ×4.
+            _speed = Tutorial.Active ? 2f : 1f;
             UpdateSpeedLabel();
             _onFinished = onFinished;
 
@@ -183,7 +185,7 @@ namespace AnimalArena
                     UiTheme.Defend, TextAnchor.MiddleRight, FontStyle.Bold);
                 view.Level = UiKit.Label(rt, "Level", "ур. " + unit.Instance.Level, 8f, 20f, 88f, 14f, 11,
                     UiTheme.Alpha(UiTheme.Text, 0.82f), TextAnchor.MiddleLeft);
-                view.HpText = UiKit.Label(rt, "HpText", "", 100f, 20f, TokenW - 110f, 14f, 11, UiTheme.Text,
+                view.HpText = UiKit.Label(rt, "HpText", "", 100f, 20f, TokenW - 110f, 14f, 11, UiTheme.StatHealth,
                     TextAnchor.MiddleRight);
                 view.Hp = UiKit.Bar(rt, "HpBar", 10f, 34f, TokenW - 20f, 8f, UiTheme.Alpha(UiTheme.Bg, 0.85f),
                     unit.Side == BattleSide.Player ? UiTheme.HpBar : UiTheme.Bad);
@@ -210,8 +212,18 @@ namespace AnimalArena
                         artSize * 0.76f, artSize * 0.76f, view.CategoryColor);
                 }
 
+                // Противники стоят справа и смотрят влево — в сторону команды игрока.
+                if (unit.Side == BattleSide.Enemy)
+                {
+                    var artRect = view.Art.rectTransform;
+                    artRect.localScale = new Vector3(-1f, 1f, 1f);
+                    // Пивот спрайта слева: после отражения сдвигаем на ширину, чтобы не «уехал».
+                    artRect.anchoredPosition += new Vector2(artRect.sizeDelta.x, 0f);
+                }
+
                 var hit = rt.gameObject.AddComponent<UiInteractive>();
                 hit.Click = delegate { ShowUnitCard(view); };
+                if (unit.Side == BattleSide.Enemy) Tutorial.Mark(hit, "battle.enemy");
 
                 _views.Add(view);
                 RefreshUnit(view);
@@ -278,6 +290,7 @@ namespace AnimalArena
             var dim = UiKit.Img(_pauseLayer, "Dim", 0f, 0f, W, H, new Color(0f, 0f, 0f, 0.55f), false);
             var dimHit = dim.gameObject.AddComponent<UiInteractive>();
             dimHit.Click = CloseUnitCard;
+            Tutorial.Mark(dimHit, "battle.dim");
 
             Vector2 p = view.Root.anchoredPosition;
             float centerX = p.x + TokenW * 0.5f;
@@ -308,8 +321,10 @@ namespace AnimalArena
                 20f, 76f, cardW - 40f, 294f, 14, UiTheme.Text, TextAnchor.UpperLeft);
             body.lineSpacing = 0.84f;
 
-            UiKit.Label(panel.transform, "CloseHint", "Клик вне карточки или ESC — закрыть",
+            UiKit.Label(panel.transform, "CloseHint", "Клик вне карточки — закрыть",
                 20f, 374f, cardW - 40f, 18f, 12, UiTheme.Muted, TextAnchor.MiddleLeft);
+
+            Tutorial.OnBattleCardOpened();
         }
 
         void CloseUnitCard()
@@ -318,6 +333,7 @@ namespace AnimalArena
             _paused = false;
             ClearPauseLayer();
             _pauseLayer.gameObject.SetActive(false);
+            Tutorial.OnBattleCardClosed();
         }
 
         void ClearPauseLayer()
@@ -332,6 +348,9 @@ namespace AnimalArena
 
         IEnumerator RunRoutine()
         {
+            // В обучении бой ждёт, пока игрок изучит карточку противника.
+            while (Tutorial.BattleHeld) yield return null;
+
             yield return Wait(0.35f);
 
             var iterator = _engine.Run();

@@ -19,6 +19,8 @@ namespace AnimalArena
 
         static bool _initialized;
         static bool _ready;
+        /// <summary>Не читать сохранение в этой сессии (обучение не пройдено — прогресс обнулён).</summary>
+        static bool _suppressLoad;
         static bool _authKnown;
         static bool _lastAuth;
         static bool _loadedFromCloud;
@@ -48,6 +50,7 @@ namespace AnimalArena
 
             _initialized = false;
             _ready = false;
+            _suppressLoad = false;
             _authKnown = false;
             _lastAuth = false;
             _loadedFromCloud = false;
@@ -81,19 +84,33 @@ namespace AnimalArena
 
         public static void Initialize(PlayerProfile profile)
         {
+            Initialize(profile, true);
+        }
+
+        /// <summary>
+        /// loadSaved = false — не читать сохранение (например, прогресс обнулён обучением),
+        /// но дальше писать в него как обычно.
+        /// </summary>
+        public static void Initialize(PlayerProfile profile, bool loadSaved)
+        {
             if (_initialized) return;
             _initialized = true;
+
+            _suppressLoad = !loadSaved;
 
             if (YG2.isSDKEnabled)
             {
                 _authKnown = true;
                 _lastAuth = IsAuthorized;
-                if (IsAuthorized) LoadBest(profile);
-                else LoadLocal(profile);
+                if (loadSaved)
+                {
+                    if (IsAuthorized) LoadBest(profile);
+                    else LoadLocal(profile);
+                }
             }
             else
             {
-                LoadLocal(profile);
+                if (loadSaved) LoadLocal(profile);
                 YG2.onGetSDKData += OnSdkData;
             }
 
@@ -204,6 +221,15 @@ namespace AnimalArena
 
         static void LoadBest(PlayerProfile profile)
         {
+            // Обучение не пройдено: старый прогресс не поднимаем, а текущее (обнулённое)
+            // состояние сразу отправляем в облако, чтобы оно не вернулось при следующем запуске.
+            if (_suppressLoad)
+            {
+                _loadedFromCloud = IsAuthorized;
+                if (IsAuthorized) SaveNow(profile);
+                return;
+            }
+
             GameSaveData cloud = Parse(YG2.saves != null ? YG2.saves.animalArenaSave : null);
             GameSaveData local = Parse(PlayerPrefs.GetString(PrefsKey, string.Empty));
 

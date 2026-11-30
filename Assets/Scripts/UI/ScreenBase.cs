@@ -69,7 +69,8 @@ namespace AnimalArena
             UiKit.AddShadow(titleLabel);
 
             GoldLabel = UiKit.GoldCounter(Root, "Gold", 1580f, 24f, 44f, 30);
-            Game.MakeButton(Root, "НАЗАД", 1600f, 24f, 240f, 56f, UiTheme.PanelAlt, Game.ShowCity);
+            var back = Game.MakeButton(Root, "НАЗАД", 1600f, 24f, 240f, 56f, UiTheme.PanelAlt, Game.ShowCity);
+            Tutorial.Mark(back.Hit, "screen.back");
         }
     }
 }

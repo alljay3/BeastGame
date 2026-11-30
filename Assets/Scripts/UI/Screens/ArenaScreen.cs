@@ -71,6 +71,7 @@ namespace AnimalArena
 
             card.Hit = bg.gameObject.AddComponent<UiInteractive>();
             card.Hit.Click = delegate { Game.StartArenaLevel(card.Index); };
+            Tutorial.Mark(card.Hit, "arena.level." + card.Index);
             return card;
         }
 

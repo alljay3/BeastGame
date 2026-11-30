@@ -16,6 +16,7 @@ namespace AnimalArena
         public RectTransform PopupLayer;
         public RectTransform DragLayer;
         public RectTransform ToastLayer;
+        public RectTransform TutorialLayer;
         public Canvas Canvas;
         public UiPointer Pointer;
 
@@ -55,10 +56,16 @@ namespace AnimalArena
         void Start()
         {
             Ads.Initialize();
-            SaveManager.Initialize(Profile);
+
+            // Пока обучение не пройдено, прогресс обнуляется и обучение идёт с начала.
+            bool tutorialPending = !Tutorial.IsCompleted;
+            if (tutorialPending) Profile.ResetProgress();
+
+            SaveManager.Initialize(Profile, !tutorialPending);
             BuildCanvas();
             BuildScreens();
             ShowScreen(_city);
+            Tutorial.Begin(this, tutorialPending);
 
             string loadMessage = SaveManager.TakeLastLoadMessage();
             if (!string.IsNullOrEmpty(loadMessage)) Toast(loadMessage);
@@ -80,6 +87,7 @@ namespace AnimalArena
             }
 
             SaveManager.Tick(Profile);
+            Tutorial.Tick();
 
             if (_toastGroup != null && _toastTimer > 0f)
             {
@@ -137,6 +145,7 @@ namespace AnimalArena
             SaveManager.Initialize(Profile);
             BuildCanvas();
             BuildScreens();
+            Tutorial.Rebind(this);
             ShowScreen(_city);
 
             string loadMessage = SaveManager.TakeLastLoadMessage();
@@ -196,6 +205,13 @@ namespace AnimalArena
             Pointer = GetComponent<UiPointer>();
             if (Pointer == null) Pointer = gameObject.AddComponent<UiPointer>();
             Pointer.DragLayer = DragLayer;
+
+            // Обучение рисуется поверх всего: значок курсора и подсказка.
+            TutorialLayer = UiKit.Rect(ScreenFrame, "TutorialLayer", 0f, 0f, 1920f, 1080f);
+            UiKit.Stretch(TutorialLayer);
+            var tutorialGroup = TutorialLayer.gameObject.AddComponent<CanvasGroup>();
+            tutorialGroup.blocksRaycasts = false;
+            tutorialGroup.interactable = false;
         }
 
         void BuildScreens()
@@ -233,6 +249,7 @@ namespace AnimalArena
             if (_current != null && _current != screen) _current.Hide();
             _current = screen;
             screen.Show();
+            Tutorial.OnScreenShown(screen.Root != null ? screen.Root.name : string.Empty);
         }
 
         // Переходы между экранами — точки показа полноэкранной рекламы (кулдаун 5 минут).
@@ -277,27 +294,30 @@ namespace AnimalArena
 
             if (onCancel == null)
             {
-                UiKit.Button(panel.transform, buttonText, 320f, 430f, 360f, 76f, accent,
+                var ok = UiKit.Button(panel.transform, buttonText, 320f, 430f, 360f, 76f, accent,
                     delegate
                     {
                         HidePopup();
                         if (onOk != null) onOk();
                     }, 28);
+                Tutorial.Mark(ok.Hit, Tutorial.PopupOkId);
             }
             else
             {
-                UiKit.Button(panel.transform, buttonText, 140f, 430f, 340f, 76f, accent,
+                var ok = UiKit.Button(panel.transform, buttonText, 140f, 430f, 340f, 76f, accent,
                     delegate
                     {
                         HidePopup();
                         if (onOk != null) onOk();
                     }, 26);
-                UiKit.Button(panel.transform, cancelText, 520f, 430f, 340f, 76f, UiTheme.PanelAlt,
+                Tutorial.Mark(ok.Hit, Tutorial.PopupOkId);
+                var cancel = UiKit.Button(panel.transform, cancelText, 520f, 430f, 340f, 76f, UiTheme.PanelAlt,
                     delegate
                     {
                         HidePopup();
                         if (onCancel != null) onCancel();
                     }, 26);
+                Tutorial.Mark(cancel.Hit, "popup.cancel");
             }
         }
 
@@ -413,6 +433,14 @@ namespace AnimalArena
 
             var enemies = BattleMath.CreateArenaEnemies(Profile.ActiveArenaLevel, battle.Count, battle.Level,
                                                         Profile.TeamAverageLevel);
+
+            // В обучении первый бой всегда против слабой лягушки — чтобы новичок гарантированно увидел награду.
+            if (Tutorial.Active && Profile.ActiveArenaLevel == 0 && Profile.ActiveBattleIndex == 0)
+            {
+                var dummy = AnimalDatabase.Get("frog");
+                if (dummy != null) enemies = new List<AnimalInstance> { AnimalInstance.CreateEnemy(dummy, 1) };
+            }
+
             string title = "АРЕНА · УРОВЕНЬ " + (Profile.ActiveArenaLevel + 1) +
                            " · БОЙ " + (Profile.ActiveBattleIndex + 1) + "/" + level.Battles.Count;
 
@@ -430,6 +458,20 @@ namespace AnimalArena
                 Profile.RestoreTeamFully();
                 Profile.ActiveArenaLevel = -1;
                 Profile.ActiveBattleIndex = 0;
+
+                // Обучающий бой засчитывается даже при поражении: новичок уже увидел весь
+                // сценарий (карточку противника, ход боя, экран награды) и не должен
+                // застревать на повторных попытках из-за случайного исхода.
+                if (Tutorial.Active)
+                {
+                    Tutorial.Complete();
+                    ShowPopup("ПОРАЖЕНИЕ",
+                        "В этот раз команда проиграла, но обучение пройдено.\n\n" +
+                        "Команда полностью исцелена — попробуй другой состав на Ферме.",
+                        "К АРЕНЕ", ShowArena, UiTheme.Bad);
+                    return;
+                }
+
                 ShowPopup("ПОРАЖЕНИЕ",
                     "Команда разбита.\n\n(Прототип: команда полностью исцелена — собери другой состав на Ферме.)",
                     "К АРЕНЕ", ShowArena, UiTheme.Bad);
@@ -446,6 +488,9 @@ namespace AnimalArena
                     "СЛЕДУЮЩИЙ БОЙ", StartNextArenaBattle, UiTheme.Good);
                 return;
             }
+
+            // Бой серии завершён, награда уже начислена — обучение можно считать пройденным.
+            if (Tutorial.Active) Tutorial.Complete();
 
             Profile.RestoreTeamFully(); // полное исцеление после серии
             bool firstClear = levelIndex >= Profile.ArenaCleared;
@@ -548,7 +593,7 @@ namespace AnimalArena
             return animal != null ? animal.SellPrice : 0;
         }
 
-        /// <summary>Продаёт животное из слота: 50% базовой цены × текущий уровень.</summary>
+        /// <summary>Продаёт животное из слота: ровно 50% базовой цены.</summary>
         public bool TrySellAnimal(SlotRef slot)
         {
             AnimalInstance animal = Profile.Get(slot);

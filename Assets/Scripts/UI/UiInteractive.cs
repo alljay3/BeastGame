@@ -32,6 +32,8 @@ namespace AnimalArena
         public Func<bool> Enabled;
         public IUiDraggable Draggable;
         public IUiDropTarget DropTarget;
+        /// <summary>Идентификатор для обучения (см. <see cref="Tutorial"/>). Пусто — элемент не размечен.</summary>
+        public string TutorialId;
 
         static readonly List<UiInteractive> Registered = new List<UiInteractive>();
         RectTransform _rect;
@@ -72,7 +74,12 @@ namespace AnimalArena
                 if (target._rect == null) target._rect = target.transform as RectTransform;
                 if (target._rect == null) continue;
 
-                if (RectTransformUtility.RectangleContainsScreenPoint(target._rect, screenPoint, null)) return target;
+                if (!RectTransformUtility.RectangleContainsScreenPoint(target._rect, screenPoint, null)) continue;
+
+                // Во время обучения всё, что не является текущей целью, не реагирует на ввод.
+                if (Tutorial.Blocks(target)) return null;
+
+                return target;
             }
             return null;
         }

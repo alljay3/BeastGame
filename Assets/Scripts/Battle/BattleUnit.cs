@@ -17,6 +17,7 @@ namespace AnimalArena
 
         public float ShieldAbsorb;      // 0..1
         public float CounterRatio;      // 0..1 от поглощённого урона
+        public float CounterOfIncoming; // 0..1 от исходной атаки противника (склизкие)
         public float HitMultiplier = 1f;
         public float DodgeMultiplier = 1f;
         public float AggressionMultiplier = 1f;
@@ -63,6 +64,7 @@ namespace AnimalArena
         {
             ShieldAbsorb = 0f;
             CounterRatio = 0f;
+            CounterOfIncoming = 0f;
             HitMultiplier = 1f;
             DodgeMultiplier = 1f;
             AggressionMultiplier = 1f;
@@ -77,6 +79,7 @@ namespace AnimalArena
             IsDefending = true;
             ShieldAbsorb = spell.Absorb;
             CounterRatio = spell.Counter;
+            CounterOfIncoming = spell.CounterOfIncoming;
             DodgeMultiplier = spell.DodgeMultiplier <= 0f ? 1f : spell.DodgeMultiplier;
             IncomingHitMultiplier = spell.IncomingHitMultiplier <= 0f ? 1f : spell.IncomingHitMultiplier;
             FirstAttackAutoMiss = spell.FirstAttackMiss;

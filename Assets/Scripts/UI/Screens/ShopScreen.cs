@@ -75,6 +75,7 @@ namespace AnimalArena
             card.Hit.Enabled = delegate { return Game.Profile.Gold >= def.Price && Game.Profile.HasStorageSpace; };
             card.Hit.HoverEnter = delegate { card.Hovered = true; ApplyCardColor(card); };
             card.Hit.HoverExit = delegate { card.Hovered = false; ApplyCardColor(card); };
+            Tutorial.Mark(card.Hit, "shop.animal." + def.Id);
             return card;
         }
 
@@ -112,10 +113,13 @@ namespace AnimalArena
                 card.Price.color = Game.Profile.Gold >= card.Def.Price ? UiTheme.Accent : UiTheme.Bad;
 
                 var stats = card.Def.BaseStats.Scaled(growth);
-                card.Stats.text = "HP " + Mathf.RoundToInt(stats.health) + "   СИЛ " + Mathf.RoundToInt(stats.strength) +
-                                  "   ЛОВ " + Mathf.RoundToInt(stats.agility) + "\nВЫН " +
-                                  Mathf.RoundToInt(stats.stamina) + "   АГР " + Mathf.RoundToInt(stats.aggression) +
-                                  "   ур. " + level;
+                card.Stats.text =
+                    "<color=" + UiTheme.StatHealthHex + ">ЗДР " + Mathf.RoundToInt(stats.health) + "</color>" +
+                    "   <color=" + UiTheme.StatStrengthHex + ">СИЛ " + Mathf.RoundToInt(stats.strength) + "</color>" +
+                    "   <color=" + UiTheme.StatAgilityHex + ">ЛОВ " + Mathf.RoundToInt(stats.agility) + "</color>\n" +
+                    "<color=" + UiTheme.StatStaminaHex + ">ВЫН " + Mathf.RoundToInt(stats.stamina) + "</color>" +
+                    "   АГР " + Mathf.RoundToInt(stats.aggression) +
+                    "   ур. " + level;
             }
         }
     }

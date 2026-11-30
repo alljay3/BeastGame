@@ -127,6 +127,47 @@
         window.addEventListener('resize', () => FocusGame());
         document.addEventListener('fullscreenchange', () => FocusGame());
 
+        // --- Восстановление после сворачивания на телефоне ---
+        // На мобильных браузерах WebGL-контекст теряется, когда вкладка уходит в фон.
+        // Unity в этом случае рисует «грустный смайлик» на белом фоне: звук идёт,
+        // а игры нет. Восстановить контекст нельзя — перезапускаем страницу.
+        let isReloading = false;
+
+        function ReloadGame(reason) {
+            if (isReloading) return;
+            isReloading = true;
+            try { LogStyledMessage('Перезапуск игры: ' + reason); } catch (e) { }
+            setTimeout(function () {
+                window.location.reload();
+            }, 50);
+        }
+
+        canvas.addEventListener('webglcontextlost', function (event) {
+            // Без preventDefault браузер не даст контексту восстановиться даже после reload.
+            event.preventDefault();
+            ReloadGame('webglcontextlost');
+        }, false);
+
+        // Возврат из bfcache (кнопка «назад» / переключение приложений) — страница
+        // оживает со старым, уже мёртвым WebGL-контекстом.
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) ReloadGame('pageshow.persisted');
+        });
+
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden) return;
+            // После возврата проверяем, жив ли контекст, и перезапускаем игру, если нет.
+            setTimeout(function () {
+                try {
+                    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl') ||
+                        canvas.getContext('experimental-webgl');
+                    if (!gl || gl.isContextLost()) ReloadGame('контекст потерян после возврата');
+                } catch (e) {
+                    ReloadGame('ошибка проверки контекста');
+                }
+            }, 400);
+        });
+
         const oRequestPointerLock = Element.prototype.requestPointerLock;
         Element.prototype.requestPointerLock = async function hkRequestPointerLock(...args) {
             try {

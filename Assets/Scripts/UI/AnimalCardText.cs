@@ -16,14 +16,19 @@ namespace AnimalArena
               .Append(Mathf.RoundToInt(animal.Xp)).Append("/").Append(Mathf.RoundToInt(animal.XpToNext))
               .Append("</color>\n\n");
 
-            sb.Append("Здоровье: ").Append(Mathf.CeilToInt(animal.CurrentHP)).Append(" / ")
-              .Append(Mathf.RoundToInt(s.health)).Append("\n");
-            sb.Append("Выносливость: ").Append(Mathf.CeilToInt(animal.CurrentStamina)).Append(" / ")
-              .Append(Mathf.RoundToInt(s.stamina)).Append("\n");
-            sb.Append("Сила: ").Append(Mathf.RoundToInt(s.strength))
-              .Append("   Ловкость: ").Append(Mathf.RoundToInt(s.agility)).Append("\n");
+            sb.Append("<color=").Append(UiTheme.StatHealthHex).Append(">Здоровье: ")
+              .Append(Mathf.CeilToInt(animal.CurrentHP)).Append(" / ")
+              .Append(Mathf.RoundToInt(s.health)).Append("</color>\n");
+            sb.Append("<color=").Append(UiTheme.StatStaminaHex).Append(">Выносливость: ")
+              .Append(Mathf.CeilToInt(animal.CurrentStamina)).Append(" / ")
+              .Append(Mathf.RoundToInt(s.stamina)).Append("</color>\n");
+            sb.Append("<color=").Append(UiTheme.StatStrengthHex).Append(">Сила: ")
+              .Append(Mathf.RoundToInt(s.strength)).Append("</color>")
+              .Append("   <color=").Append(UiTheme.StatAgilityHex).Append(">Ловкость: ")
+              .Append(Mathf.RoundToInt(s.agility)).Append("</color>\n");
             sb.Append("Агрессивность: ").Append(Mathf.RoundToInt(s.aggression)).Append("\n");
-            sb.Append("Попадание: ").Append(Mathf.RoundToInt(s.HitChance)).Append("%   Уворот: ")
+            sb.Append("<color=").Append(UiTheme.StatAgilityHex).Append(">Попадание: ")
+              .Append(Mathf.RoundToInt(s.HitChance)).Append("%</color>   Уворот: ")
               .Append(Mathf.RoundToInt(s.DodgeChance)).Append("%\n\n");
 
             sb.Append("<color=#F0B429><b>Атака — ").Append(Spells.AttackName(animal.Def))
@@ -45,7 +50,8 @@ namespace AnimalArena
             else
             {
                 sb.Append("Цена: <color=#F0B429>").Append(animal.Def.Price)
-                  .Append("</color>   ·   продажа: <color=#E05A55>").Append(animal.SellPrice).Append("</color>");
+                  .Append("</color>   ·   продажа: <color=#E05A55>").Append(animal.SellPrice)
+                  .Append("</color> <color=#8695A8>(50% цены)</color>");
             }
             return sb.ToString();
         }
