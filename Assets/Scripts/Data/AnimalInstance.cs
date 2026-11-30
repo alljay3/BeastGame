@@ -12,6 +12,11 @@ namespace AnimalArena
         public float CurrentStamina;
         /// <summary>Уровень, на котором животное получено (покупка/награда). Оставлено для совместимости сохранений.</summary>
         public int AcquiredLevel = 1;
+        /// <summary>
+        /// Множитель статов для противников Арены поздних уровней (1 = обычный).
+        /// У игрока всегда 1; в сохранение не пишется.
+        /// </summary>
+        public float BattleStatMultiplier = 1f;
 
         public AnimalInstance(AnimalDefinition def)
         {
@@ -22,7 +27,7 @@ namespace AnimalArena
 
         public AnimalStats Stats
         {
-            get { return Def.BaseStats.Scaled(LevelMultiplier); }
+            get { return Def.BaseStats.Scaled(LevelMultiplier * BattleStatMultiplier); }
         }
 
         public float LevelMultiplier
@@ -75,9 +80,22 @@ namespace AnimalArena
             }
         }
 
+        /// <summary>Стоимость одной атаки: доля максимального запаса выносливости.</summary>
+        public float AttackStaminaCost
+        {
+            get { return Stats.stamina * Spells.StaminaCostFactor(Def); }
+        }
+
+        /// <summary>Хватает ли выносливости на атаку (factor = 1 — обычная, 0.75 — из защиты).</summary>
+        public bool CanAttackWith(float factor)
+        {
+            if (factor <= 0f) return true;
+            return CurrentStamina + 0.01f >= AttackStaminaCost * factor;
+        }
+
         public bool CanAttack
         {
-            get { return CurrentStamina + 0.01f >= Stats.strength; }
+            get { return CanAttackWith(1f); }
         }
 
         public void SpendStamina(float amount)
@@ -146,6 +164,7 @@ namespace AnimalArena
                 Level = Level,
                 AcquiredLevel = AcquiredLevel,
                 Xp = Xp,
+                BattleStatMultiplier = BattleStatMultiplier,
                 CurrentHP = CurrentHP,
                 CurrentStamina = CurrentStamina
             };
@@ -165,9 +184,13 @@ namespace AnimalArena
         }
 
         /// <summary>Копия для противника: полные HP/выносливость на заданном уровне.</summary>
-        public static AnimalInstance CreateEnemy(AnimalDefinition def, int level)
+        public static AnimalInstance CreateEnemy(AnimalDefinition def, int level, float statMultiplier = 1f)
         {
-            var inst = new AnimalInstance(def) { Level = Mathf.Clamp(level, 1, GameConfig.MaxAnimalLevel) };
+            var inst = new AnimalInstance(def)
+            {
+                Level = Mathf.Clamp(level, 1, GameConfig.MaxAnimalLevel),
+                BattleStatMultiplier = Mathf.Max(0.1f, statMultiplier)
+            };
             inst.RestoreFully();
             return inst;
         }

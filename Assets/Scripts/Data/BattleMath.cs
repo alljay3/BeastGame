@@ -48,7 +48,7 @@ namespace AnimalArena
             for (int i = 0; i < participants.Count; i++)
             {
                 int levels = participants[i].AddXp(perAnimal);
-                if (levels > 0) info.LevelUps.Add(participants[i].Def.Name + " → ур. " + participants[i].Level);
+                if (levels > 0) info.LevelUps.Add(Loc.F("reward.levelup", participants[i].Def.Name, participants[i].Level));
             }
             return info;
         }
@@ -80,26 +80,58 @@ namespace AnimalArena
             return Mathf.Clamp(Mathf.Max(tableLevel, target), 1, GameConfig.MaxAnimalLevel);
         }
 
+        /// <summary>
+        /// Первые три уровня Арены — обучающие: слабый предсказуемый состав,
+        /// чтобы новичок проходил их с 1–2 попыток, а не ловил случайного танка.
+        /// </summary>
+        static readonly string[] EarlyArenaPool = { "frog", "snake" };
+
         /// <summary>Состав Арены: случайные животные + уникальные гости на своих уровнях.</summary>
         public static List<AnimalInstance> CreateArenaEnemies(int arenaLevelIndex, int count, int tableLevel,
                                                               float teamAverageLevel)
         {
             int level = ArenaEffectiveLevel(tableLevel, teamAverageLevel);
-            var list = CreateRandomEnemies(count, level);
+            float statMultiplier = 1f;
+            var levels = ArenaDatabase.Levels;
+            if (arenaLevelIndex >= 0 && arenaLevelIndex < levels.Count)
+            {
+                statMultiplier = levels[arenaLevelIndex].EnemyStatMultiplier;
+            }
+
+            List<AnimalInstance> list;
+            if (arenaLevelIndex >= 0 && arenaLevelIndex <= 2)
+            {
+                // Первые бои — учебные: слабый состав и ослабленные статы.
+                statMultiplier *= GameConfig.EarlyArenaEnemyMultiplier;
+                list = new List<AnimalInstance>();
+                for (int i = 0; i < count; i++)
+                {
+                    var def = AnimalDatabase.Get(EarlyArenaPool[(arenaLevelIndex + i) % EarlyArenaPool.Length]);
+                    list.Add(AnimalInstance.CreateEnemy(def, level, statMultiplier));
+                }
+            }
+            else
+            {
+                list = CreateRandomEnemies(count, level, statMultiplier);
+            }
 
             var guests = ArenaGuestUniques(arenaLevelIndex);
             for (int i = 0; i < guests.Length && i < list.Count; i++)
             {
                 var def = AnimalDatabase.Get(guests[i]);
-                if (def != null) list[i] = AnimalInstance.CreateEnemy(def, level);
+                if (def != null) list[i] = AnimalInstance.CreateEnemy(def, level, statMultiplier);
             }
             return list;
         }
 
-        /// <summary>Случайный состав противника из всех 20 животных (могут повторяться).</summary>
-        public static List<AnimalInstance> CreateRandomEnemies(int count, int level)
+        /// <summary>
+        /// Случайный состав противника из 16 базовых животных (могут повторяться).
+        /// Уникальные не попадают в случайные отряды: они появляются только как гости Арены,
+        /// иначе случайный Тень-Кот на 2 уровне ломает раннюю сложность.
+        /// </summary>
+        public static List<AnimalInstance> CreateRandomEnemies(int count, int level, float statMultiplier = 1f)
         {
-            var pool = new List<AnimalDefinition>(AnimalDatabase.All);
+            var pool = AnimalDatabase.Shop;
             for (int i = pool.Count - 1; i > 0; i--)
             {
                 int j = Random.Range(0, i + 1);
@@ -111,7 +143,7 @@ namespace AnimalArena
             var result = new List<AnimalInstance>();
             for (int i = 0; i < count; i++)
             {
-                result.Add(AnimalInstance.CreateEnemy(pool[i % pool.Count], level));
+                result.Add(AnimalInstance.CreateEnemy(pool[i % pool.Count], level, statMultiplier));
             }
             return result;
         }
@@ -129,19 +161,19 @@ namespace AnimalArena
                     count = Mathf.Max(1, teamCount - 1);
                     level = Mathf.Max(1, averageLevel - 1);
                     multiplier = 0.8f;
-                    name = "ПРОСТОЙ";
+                    name = Loc.T("underground.diff_easy");
                     break;
                 case 2:
                     count = Mathf.Min(6, teamCount + 1);
                     level = Mathf.Min(GameConfig.MaxAnimalLevel, averageLevel + 1);
                     multiplier = 1.3f;
-                    name = "СИЛЬНЫЙ";
+                    name = Loc.T("underground.diff_hard");
                     break;
                 default:
                     count = teamCount;
                     level = averageLevel;
                     multiplier = 1.0f;
-                    name = "СРЕДНИЙ";
+                    name = Loc.T("underground.diff_normal");
                     break;
             }
         }
@@ -165,7 +197,7 @@ namespace AnimalArena
                     case BattleEventType.Finished: seconds += 0.3f; break;
                 }
             }
-            return seconds + 0.5f; // финальная пауза
+            return (seconds + 0.5f) * GameConfig.BattlePaceScale; // финальная пауза + общий темп
         }
     }
 }

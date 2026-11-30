@@ -60,10 +60,10 @@ namespace AnimalArena
         {
             switch (c)
             {
-                case AnimalCategory.Tank: return "Танк";
-                case AnimalCategory.Fast: return "Быстрый";
-                case AnimalCategory.Heavy: return "Тяжёлый";
-                default: return "Склизкий";
+                case AnimalCategory.Tank: return Loc.T("category.tank");
+                case AnimalCategory.Fast: return Loc.T("category.fast");
+                case AnimalCategory.Heavy: return Loc.T("category.heavy");
+                default: return Loc.T("category.slimy");
             }
         }
 
@@ -71,10 +71,10 @@ namespace AnimalArena
         {
             switch (c)
             {
-                case AnimalCategory.Tank: return "ТАНК";
-                case AnimalCategory.Fast: return "БЫСТР";
-                case AnimalCategory.Heavy: return "ТЯЖ";
-                default: return "СКЛИЗ";
+                case AnimalCategory.Tank: return Loc.T("category.tank.short");
+                case AnimalCategory.Fast: return Loc.T("category.fast.short");
+                case AnimalCategory.Heavy: return Loc.T("category.heavy.short");
+                default: return Loc.T("category.slimy.short");
             }
         }
 

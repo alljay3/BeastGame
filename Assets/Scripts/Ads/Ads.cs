@@ -230,23 +230,23 @@ namespace AnimalArena
             if (TryShowRewarded(delegate(bool success)
                 {
                     if (success && GameRoot.Instance != null)
-                        GameRoot.Instance.Toast("×2 опыт за бой активирован на 3 минуты!");
+                        GameRoot.Instance.Toast(Loc.T("ads.boost"));
                 })) return;
 
             if (GameRoot.Instance == null) return;
 
             if (!YG2.isSDKEnabled)
             {
-                GameRoot.Instance.Toast("Реклама ещё загружается. Попробуйте чуть позже.");
+                GameRoot.Instance.Toast(Loc.T("ads.not_loaded"));
                 return;
             }
 
             float left = RewardedCooldownSecondsLeft;
             GameRoot.Instance.Toast(IsShowing
-                ? "Реклама уже показывается."
+                ? Loc.T("ads.showing")
                 : IsBusy
-                    ? "Реклама загружается..."
-                    : "Наградная реклама будет доступна через " + FormatTime(left));
+                    ? Loc.T("ads.loading")
+                    : Loc.F("ads.cooldown", FormatTime(left)));
         }
 
         public static string FormatTime(float seconds)
@@ -476,7 +476,7 @@ namespace AnimalArena
             else if (Ads.IsRewardedReady)
             {
                 _icon.color = _iconColor;
-                _status.text = "×2 ОПЫТ";
+                _status.text = Loc.T("ads.ready");
                 _status.color = UiTheme.Accent;
             }
             else

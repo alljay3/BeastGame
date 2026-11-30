@@ -77,7 +77,7 @@ namespace AnimalArena
             {
                 if (!IsAuthorized || YG2.player == null) return string.Empty;
                 string name = YG2.player.name;
-                if (string.IsNullOrEmpty(name) || name == "unauthorized") return "АККАУНТ";
+                if (string.IsNullOrEmpty(name) || name == "unauthorized") return Loc.T("save.account");
                 return name;
             }
         }
@@ -244,7 +244,7 @@ namespace AnimalArena
                     // а отправляем текущее состояние в облако.
                     _loadedFromCloud = true;
                     SaveNow(profile);
-                    Toast("Прогресс отправлен в облако.");
+                    Toast(Loc.T("save.cloud_uploaded"));
                     return;
                 }
 
@@ -253,13 +253,13 @@ namespace AnimalArena
                     Apply(local, profile);
                     _loadedFromCloud = true;
                     SaveNow(profile);
-                    Toast("Локальный прогресс перенесён в облако.");
+                    Toast(Loc.T("save.local_to_cloud"));
                     return;
                 }
 
                 Apply(cloud, profile);
                 _loadedFromCloud = true;
-                Toast("Облачное сохранение загружено.");
+                Toast(Loc.T("save.cloud_loaded"));
                 return;
             }
 
@@ -267,7 +267,7 @@ namespace AnimalArena
             {
                 Apply(cloud, profile);
                 _loadedFromCloud = true;
-                Toast("Облачное сохранение загружено.");
+                Toast(Loc.T("save.cloud_loaded"));
                 return;
             }
 
@@ -278,7 +278,7 @@ namespace AnimalArena
                 {
                     _loadedFromCloud = true;
                     SaveNow(profile);
-                    Toast("Локальный прогресс перенесён в облако.");
+                    Toast(Loc.T("save.local_to_cloud"));
                 }
                 return;
             }
@@ -318,6 +318,7 @@ namespace AnimalArena
                 arenaCleared = p.ArenaCleared,
                 activeArenaLevel = p.ActiveArenaLevel,
                 activeBattleIndex = p.ActiveBattleIndex,
+                undergroundWinsSinceArenaClear = p.UndergroundWinsSinceArenaClear,
                 storage = CaptureSlots(p.Storage),
                 team = CaptureSlots(p.Team),
                 unique = CaptureSlots(p.UniqueSlots)
@@ -360,6 +361,8 @@ namespace AnimalArena
             p.ArenaCleared = Mathf.Max(0, data.arenaCleared);
             p.ActiveArenaLevel = Mathf.Clamp(data.activeArenaLevel, -1, ArenaDatabase.Levels.Count - 1);
             p.ActiveBattleIndex = Mathf.Max(0, data.activeBattleIndex);
+            p.UndergroundWinsSinceArenaClear = Mathf.Clamp(data.undergroundWinsSinceArenaClear, 0,
+                GameConfig.UndergroundContractBattles);
 
             ApplySlots(p.Storage, data.storage);
             ApplySlots(p.Team, data.team);
@@ -416,7 +419,8 @@ namespace AnimalArena
               .Append(p.KennelLevel).Append('|')
               .Append(p.ArenaCleared).Append('|')
               .Append(p.ActiveArenaLevel).Append('|')
-              .Append(p.ActiveBattleIndex).Append('|');
+              .Append(p.ActiveBattleIndex).Append('|')
+              .Append(p.UndergroundWinsSinceArenaClear).Append('|');
 
             AppendSlots(sb, p.Storage);
             AppendSlots(sb, p.Team);
@@ -459,6 +463,7 @@ namespace AnimalArena
         public int arenaCleared;
         public int activeArenaLevel;
         public int activeBattleIndex;
+        public int undergroundWinsSinceArenaClear;
         public AnimalSaveData[] storage;
         public AnimalSaveData[] team;
         public AnimalSaveData[] unique;

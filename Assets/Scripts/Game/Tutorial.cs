@@ -99,14 +99,14 @@ namespace AnimalArena
         sealed class StepInfo
         {
             public Step Step;
-            public string Caption;
+            public string CaptionKey;
             public string[] Pointers;
             public string[] Allowed;
 
-            public StepInfo(Step step, string caption, string[] pointers, string[] allowed)
+            public StepInfo(Step step, string captionKey, string[] pointers, string[] allowed)
             {
                 Step = step;
-                Caption = caption;
+                CaptionKey = captionKey;
                 Pointers = pointers;
                 Allowed = allowed;
             }
@@ -114,37 +114,37 @@ namespace AnimalArena
 
         static readonly StepInfo[] Steps =
         {
-            new StepInfo(Step.ClickFarm, "Нажми на Ферму",
+            new StepInfo(Step.ClickFarm, "tutorial.step_farm",
                 new[] { CityFarm }, new[] { CityFarm }),
 
-            new StepInfo(Step.BuildStable, "Построй Стойло 2-го уровня",
+            new StepInfo(Step.BuildStable, "tutorial.step_stable",
                 new[] { FarmStable }, new[] { FarmStable }),
 
-            new StepInfo(Step.GoToShop, "Зайди в Магазин",
+            new StepInfo(Step.GoToShop, "tutorial.step_shop",
                 new[] { ScreenBack, CityShop }, new[] { ScreenBack, CityShop }),
 
-            new StepInfo(Step.BuyTurtle, "Купи Черепаху",
+            new StepInfo(Step.BuyTurtle, "tutorial.step_turtle",
                 new[] { ShopTurtle }, new[] { ShopTurtle }),
 
-            new StepInfo(Step.ToTeam, "Вернись на Ферму",
+            new StepInfo(Step.ToTeam, "tutorial.step_team",
                 new[] { ScreenBack, CityFarm }, new[] { ScreenBack, CityFarm }),
 
-            new StepInfo(Step.DragToTeam, "Перетащи черепаху в боевой слот",
+            new StepInfo(Step.DragToTeam, "tutorial.step_drag",
                 new[] { FarmTeam0 }, new[] { FarmTeam0, FarmStorage0 }),
 
-            new StepInfo(Step.GoToArena, "Открой Арену",
+            new StepInfo(Step.GoToArena, "tutorial.step_arena",
                 new[] { ScreenBack, CityArena }, new[] { ScreenBack, CityArena }),
 
-            new StepInfo(Step.StartFight, "Начни бой на 1 уровне",
+            new StepInfo(Step.StartFight, "tutorial.step_fight",
                 new[] { ArenaLevel0 }, new[] { ArenaLevel0 }),
 
-            new StepInfo(Step.ClickEnemy, "Нажми на животное противника",
+            new StepInfo(Step.ClickEnemy, "tutorial.step_enemy",
                 new[] { BattleEnemy }, new[] { BattleEnemy }),
 
-            new StepInfo(Step.CloseCard, "Нажми в любом месте, чтобы продолжить бой",
+            new StepInfo(Step.CloseCard, "tutorial.step_close",
                 new[] { BattleDim }, new[] { BattleDim }),
 
-            new StepInfo(Step.WatchBattle, "Дождись конца боя и получи награду",
+            new StepInfo(Step.WatchBattle, "tutorial.step_watch",
                 new string[0], new[] { "battle.speed" })
         };
 
@@ -209,7 +209,11 @@ namespace AnimalArena
             _pointerImage = null;
             _banner = null;
             _caption = null;
-            if (Active) EnsureUi();
+            if (Active)
+            {
+                EnsureUi();
+                RefreshCaption();
+            }
         }
 
         public static void Tick()
@@ -281,7 +285,7 @@ namespace AnimalArena
             HidePointer();
             if (_banner != null) _banner.gameObject.SetActive(false);
 
-            if (GameRoot.Instance != null) GameRoot.Instance.Toast("Обучение пройдено!");
+            if (GameRoot.Instance != null) GameRoot.Instance.Toast(Loc.T("tutorial.done"));
             SaveManager.SaveNow();
         }
 
@@ -434,7 +438,7 @@ namespace AnimalArena
             _banner = bg.rectTransform;
 
             UiKit.Img(_banner, "Accent", 0f, 0f, 1160f, 4f, UiTheme.Accent, false);
-            UiKit.Label(_banner, "Tag", "ОБУЧЕНИЕ", 20f, 10f, 220f, 26f, 16, UiTheme.Accent,
+            UiKit.Label(_banner, "Tag", Loc.T("tutorial.tag"), 20f, 10f, 220f, 26f, 16, UiTheme.Accent,
                 TextAnchor.MiddleLeft, FontStyle.Bold);
             _caption = UiKit.Label(_banner, "Caption", "", 20f, 34f, 1120f, 52f, 26, UiTheme.Text,
                 TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -447,7 +451,7 @@ namespace AnimalArena
         {
             if (_banner == null || _caption == null) return;
             var info = Steps[Mathf.Clamp(_index, 0, Steps.Length - 1)];
-            _caption.text = (_index + 1) + "/" + Steps.Length + "   " + info.Caption;
+            _caption.text = (_index + 1) + "/" + Steps.Length + "   " + Loc.T(info.CaptionKey);
             _banner.gameObject.SetActive(Active);
         }
 

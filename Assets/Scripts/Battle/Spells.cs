@@ -17,6 +17,8 @@ namespace AnimalArena
         public int Hits;
         public bool Splash;
         public bool StunOnHit;
+        /// <summary>Шанс оглушения при попадании (1 = всегда).</summary>
+        public float StunChance;
         public float SelfDodgeOnHit;
         public float Lifesteal;
 
@@ -29,7 +31,6 @@ namespace AnimalArena
         public float IncomingHitMultiplier;
         public bool FirstAttackMiss;
         public float AggressionDebuff;
-        public bool AttackWhileDefending;
     }
 
     public static class Spells
@@ -51,36 +52,63 @@ namespace AnimalArena
         public static string AttackDescription(AnimalDefinition def) { return Attack(def).Description; }
         public static string DefenseDescription(AnimalDefinition def) { return Defense(def).Description; }
 
+        /// <summary>
+        /// Доля запаса выносливости за одну атаку. Быстрые тратят мало,
+        /// танки и тяжёлые — много. Стоимость считается от максимума, а не от силы,
+        /// иначе танк с низкой силой и большим запасом вообще не устаёт.
+        /// </summary>
+        public static float StaminaCostFactor(AnimalDefinition def)
+        {
+            if (def.IsUnique)
+            {
+                switch (def.Id)
+                {
+                    case "shadow_cat": return 0.10f;
+                    case "ancient_turtle": return 0.18f;
+                    case "mammoth": return 0.15f;
+                    case "kraken": return 0.16f;
+                }
+            }
+
+            switch (def.Category)
+            {
+                case AnimalCategory.Tank: return 0.20f;
+                case AnimalCategory.Fast: return 0.09f;
+                case AnimalCategory.Heavy: return 0.15f;
+                default: return 0.16f;
+            }
+        }
+
         static SpellInfo CategoryAttack(AnimalCategory category)
         {
             var spell = new SpellInfo();
             switch (category)
             {
                 case AnimalCategory.Tank:
-                    spell.Name = "Глухой удар";
-                    spell.Description = "Урон 100% силы, точность -40%. Расход выносливости = сила.";
+                    spell.Name = Loc.T("spell.tank.attack.name");
+                    spell.Description = Loc.T("spell.tank.attack.desc");
                     spell.DamageMultiplier = 1.0f;
-                    spell.HitMultiplier = 0.6f;
+                    spell.HitMultiplier = 0.7f;
                     break;
                 case AnimalCategory.Fast:
-                    spell.Name = "Скоростной удар";
-                    spell.Description = "Урон 110% силы, точность +20%. Лечит 15% урона и даёт +20% уворота до конца хода.";
-                    spell.DamageMultiplier = 1.1f;
+                    spell.Name = Loc.T("spell.fast.attack.name");
+                    spell.Description = Loc.T("spell.fast.attack.desc");
+                    spell.DamageMultiplier = 1.2f;
                     spell.HitMultiplier = 1.2f;
-                    spell.Lifesteal = 0.15f;
+                    spell.Lifesteal = 0.3f;
                     spell.SelfDodgeOnHit = 0.2f;
                     break;
                 case AnimalCategory.Heavy:
-                    spell.Name = "Сокрушающий удар";
-                    spell.Description = "Урон 150% силы, точность -30%. Расход выносливости = сила.";
-                    spell.DamageMultiplier = 1.5f;
-                    spell.HitMultiplier = 0.7f;
+                    spell.Name = Loc.T("spell.heavy.attack.name");
+                    spell.Description = Loc.T("spell.heavy.attack.desc");
+                    spell.DamageMultiplier = 1.55f;
+                    spell.HitMultiplier = 0.75f;
                     break;
                 default:
-                    spell.Name = "Скользкий удар";
-                    spell.Description = "Урон 100% силы, точность +10%. Даёт +20% уворота до конца хода.";
-                    spell.DamageMultiplier = 1.0f;
-                    spell.HitMultiplier = 1.1f;
+                    spell.Name = Loc.T("spell.slimy.attack.name");
+                    spell.Description = Loc.T("spell.slimy.attack.desc");
+                    spell.DamageMultiplier = 1.2f;
+                    spell.HitMultiplier = 1.12f;
                     spell.SelfDodgeOnHit = 0.2f;
                     break;
             }
@@ -95,29 +123,28 @@ namespace AnimalArena
             switch (category)
             {
                 case AnimalCategory.Tank:
-                    spell.Name = "Глухая защита";
-                    spell.Description = "Поглощает 60% урона, возвращает 50% поглощённого. Танк бьёт из защиты на 50% силы.";
-                    spell.Absorb = 0.6f;
-                    spell.Counter = 0.5f;
-                    spell.AttackWhileDefending = true;
+                    spell.Name = Loc.T("spell.tank.defense.name");
+                    spell.Description = Loc.T("spell.tank.defense.desc");
+                    spell.Absorb = 0.5f;
+                    spell.Counter = 1.2f;
                     break;
                 case AnimalCategory.Fast:
-                    spell.Name = "Уклонение";
-                    spell.Description = "Уворот +35% на раунд. Выносливость не тратится.";
-                    spell.DodgeMultiplier = 1.35f;
+                    spell.Name = Loc.T("spell.fast.defense.name");
+                    spell.Description = Loc.T("spell.fast.defense.desc");
+                    spell.DodgeMultiplier = 1.6f;
+                    spell.CounterOfIncoming = 0.2f;
                     break;
                 case AnimalCategory.Heavy:
-                    spell.Name = "Стойка";
-                    spell.Description = "Поглощает 30% входящего урона. Действует раунд.";
-                    spell.Absorb = 0.3f;
+                    spell.Name = Loc.T("spell.heavy.defense.name");
+                    spell.Description = Loc.T("spell.heavy.defense.desc");
+                    spell.Absorb = 0.4f;
                     break;
                 default:
-                    spell.Name = "Слизь";
-                    spell.Description = "Поглощает 30% урона, уворот +30%. При защите наносит " +
-                                        "противнику 20% от его исходной атаки.";
-                    spell.Absorb = 0.3f;
-                    spell.DodgeMultiplier = 1.3f;
-                    spell.CounterOfIncoming = 0.2f;
+                    spell.Name = Loc.T("spell.slimy.defense.name");
+                    spell.Description = Loc.T("spell.slimy.defense.desc");
+                    spell.Absorb = 0.5f;
+                    spell.DodgeMultiplier = 1.55f;
+                    spell.CounterOfIncoming = 0.4f;
                     break;
             }
             spell.IncomingHitMultiplier = 1f;
@@ -132,33 +159,34 @@ namespace AnimalArena
             switch (id)
             {
                 case "shadow_cat":
-                    spell.Name = "Удар из тени";
-                    spell.Description = "Урон 120% силы, точность +30%. При попадании уворот +20% до конца хода.";
+                    spell.Name = Loc.T("spell.shadow_cat.attack.name");
+                    spell.Description = Loc.T("spell.shadow_cat.attack.desc");
                     spell.DamageMultiplier = 1.2f;
                     spell.HitMultiplier = 1.3f;
                     spell.SelfDodgeOnHit = 0.2f;
                     break;
 
                 case "ancient_turtle":
-                    spell.Name = "Древний таран";
-                    spell.Description = "Урон 100% силы, точность -30%. При попадании оглушает: цель пропускает следующую атаку.";
-                    spell.DamageMultiplier = 1.0f;
+                    spell.Name = Loc.T("spell.ancient_turtle.attack.name");
+                    spell.Description = Loc.T("spell.ancient_turtle.attack.desc");
+                    spell.DamageMultiplier = 1.1f;
                     spell.HitMultiplier = 0.7f;
                     spell.StunOnHit = true;
+                    spell.StunChance = 0.25f;
                     break;
 
                 case "mammoth":
-                    spell.Name = "Топот";
-                    spell.Description = "Урон 130% силы, точность -10%. Задевает всех врагов: основная цель 100%, остальные 50%.";
-                    spell.DamageMultiplier = 1.3f;
+                    spell.Name = Loc.T("spell.mammoth.attack.name");
+                    spell.Description = Loc.T("spell.mammoth.attack.desc");
+                    spell.DamageMultiplier = 1.25f;
                     spell.HitMultiplier = 0.9f;
                     spell.Splash = true;
                     break;
 
                 case "kraken":
-                    spell.Name = "Хватка щупалец";
-                    spell.Description = "Две атаки по 60% силы, точность +15% каждая. Расход выносливости = сила за обе.";
-                    spell.DamageMultiplier = 0.6f;
+                    spell.Name = Loc.T("spell.kraken.attack.name");
+                    spell.Description = Loc.T("spell.kraken.attack.desc");
+                    spell.DamageMultiplier = 0.65f;
                     spell.HitMultiplier = 1.15f;
                     spell.Hits = 2;
                     break;
@@ -176,30 +204,30 @@ namespace AnimalArena
             switch (id)
             {
                 case "shadow_cat":
-                    spell.Name = "Растворение";
-                    spell.Description = "Уворот +50%. Первая атака по коту в этом ходу промахивается.";
-                    spell.DodgeMultiplier = 1.5f;
+                    spell.Name = Loc.T("spell.shadow_cat.defense.name");
+                    spell.Description = Loc.T("spell.shadow_cat.defense.desc");
+                    spell.DodgeMultiplier = 1.35f;
                     spell.FirstAttackMiss = true;
                     break;
 
                 case "ancient_turtle":
-                    spell.Name = "Вечный панцирь";
-                    spell.Description = "Поглощает 60% урона и возвращает 30% поглощённого. Действует раунд.";
-                    spell.Absorb = 0.6f;
-                    spell.Counter = 0.3f;
+                    spell.Name = Loc.T("spell.ancient_turtle.defense.name");
+                    spell.Description = Loc.T("spell.ancient_turtle.defense.desc");
+                    spell.Absorb = 0.45f;
+                    spell.Counter = 0.6f;
                     break;
 
                 case "mammoth":
-                    spell.Name = "Аура страха";
-                    spell.Description = "Поглощает 40% урона. Снижает агрессию всех врагов на 20% со следующего хода.";
-                    spell.Absorb = 0.4f;
+                    spell.Name = Loc.T("spell.mammoth.defense.name");
+                    spell.Description = Loc.T("spell.mammoth.defense.desc");
+                    spell.Absorb = 0.3f;
                     spell.AggressionDebuff = 0.8f;
                     break;
 
                 case "kraken":
-                    spell.Name = "Чернильная завеса";
-                    spell.Description = "Уворот +35%, шанс попадания врагов по Кракену -20% до конца хода.";
-                    spell.DodgeMultiplier = 1.35f;
+                    spell.Name = Loc.T("spell.kraken.defense.name");
+                    spell.Description = Loc.T("spell.kraken.defense.desc");
+                    spell.DodgeMultiplier = 1.4f;
                     spell.IncomingHitMultiplier = 0.8f;
                     break;
 

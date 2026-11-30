@@ -68,18 +68,18 @@ namespace AnimalArena
 
             _title = UiKit.Label(Root, "Title", "", 48f, 22f, 1200f, 56f, 30, UiTheme.Text,
                 TextAnchor.MiddleLeft, FontStyle.Bold);
-            _roundText = UiKit.Label(Root, "Round", "РАУНД 0", 1380f, 24f, 480f, 52f, 26, UiTheme.Accent,
+            _roundText = UiKit.Label(Root, "Round", Loc.F("battle.round", 0), 1380f, 24f, 480f, 52f, 26, UiTheme.Accent,
                 TextAnchor.MiddleRight, FontStyle.Bold);
 
             UiKit.Img(Root, "PlayerLabelBg", 160f, 96f, 440f, 32f, new Color(0f, 0f, 0f, 0.45f));
-            _playerLabel = UiKit.Label(Root, "PlayerLabel", "ТВОЯ КОМАНДА", 170f, 98f, 420f, 28f, 20,
+            _playerLabel = UiKit.Label(Root, "PlayerLabel", Loc.T("battle.player_team"), 170f, 98f, 420f, 28f, 20,
                 UiTheme.Good, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.Img(Root, "EnemyLabelBg", 1320f, 96f, 440f, 32f, new Color(0f, 0f, 0f, 0.45f));
-            _enemyLabel = UiKit.Label(Root, "EnemyLabel", "ПРОТИВНИК", 1330f, 98f, 420f, 28f, 20,
+            _enemyLabel = UiKit.Label(Root, "EnemyLabel", Loc.T("battle.enemy"), 1330f, 98f, 420f, 28f, 20,
                 UiTheme.Bad, TextAnchor.MiddleRight, FontStyle.Bold);
 
             _board = UiKit.Rect(Root, "Board", 0f, BoardTop, W, BoardHeight);
-            UiKit.Label(_board, "Vs", "ПРОТИВ", 860f, 320f, 200f, 80f, 30,
+            UiKit.Label(_board, "Vs", Loc.T("battle.vs"), 860f, 320f, 200f, 80f, 30,
                 UiTheme.Alpha(UiTheme.Muted, 0.35f), TextAnchor.MiddleCenter, FontStyle.Bold);
 
             _fx = UiKit.Rect(Root, "Fx", 0f, 0f, W, H);
@@ -91,10 +91,10 @@ namespace AnimalArena
             UiKit.Img(Root, "BottomLine", 0f, 862f, W, 3f, UiTheme.PanelAlt, false);
             _log = UiKit.Label(Root, "Log", "", 120f, 888f, 1240f, 60f, 24, UiTheme.Text,
                 TextAnchor.MiddleLeft);
-            UiKit.Label(Root, "Hint", "Автобой · защита — смена цвета · атака — рывок к противнику",
+            UiKit.Label(Root, "Hint", Loc.T("battle.hint"),
                 120f, 962f, 1240f, 40f, 19, UiTheme.Muted, TextAnchor.MiddleLeft);
 
-            var speed = UiKit.Button(Root, "СКОРОСТЬ ×1", 1420f, 900f, 360f, 60f, UiTheme.PanelAlt,
+            var speed = UiKit.Button(Root, Loc.F("battle.speed", 1), 1420f, 900f, 360f, 60f, UiTheme.PanelAlt,
                 CycleSpeed, 24);
             _speedCaption = speed.Caption;
             Tutorial.Mark(speed.Hit, "battle.speed");
@@ -112,8 +112,8 @@ namespace AnimalArena
             if (_paused) CloseUnitCard();
 
             _title.text = title;
-            _roundText.text = "РАУНД 0";
-            _log.text = "Бой начинается…";
+            _roundText.text = Loc.F("battle.round", 0);
+            _log.text = Loc.T("battle.log_start");
             // Обучающий бой не должен тянуться: сразу ×2, игрок может ускорить до ×4.
             _speed = Tutorial.Active ? 2f : 1f;
             UpdateSpeedLabel();
@@ -134,7 +134,7 @@ namespace AnimalArena
 
         void UpdateSpeedLabel()
         {
-            if (_speedCaption != null) _speedCaption.text = "СКОРОСТЬ ×" + Mathf.RoundToInt(_speed);
+            if (_speedCaption != null) _speedCaption.text = Loc.F("battle.speed", Mathf.RoundToInt(_speed));
         }
 
         // --- Построение токенов ---
@@ -150,8 +150,8 @@ namespace AnimalArena
             BuildSide(_engine.Players, 170f);
             BuildSide(_engine.Enemies, 1430f);
 
-            _playerLabel.text = "ТВОЯ КОМАНДА · " + _engine.Players.Count;
-            _enemyLabel.text = "ПРОТИВНИК · " + _engine.Enemies.Count;
+            _playerLabel.text = Loc.F("battle.player_label", _engine.Players.Count);
+            _enemyLabel.text = Loc.F("battle.enemy_label", _engine.Enemies.Count);
         }
 
         void BuildSide(List<BattleUnit> units, float x)
@@ -186,9 +186,9 @@ namespace AnimalArena
                 // Длинные имена не переносим на вторую строку — они ужимаются по ширине плашки.
                 view.Name.horizontalOverflow = HorizontalWrapMode.Overflow;
                 UiKit.AllowShrink(view.Name, 14);
-                view.DefendBadge = UiKit.Label(rt, "Defend", "ЗАЩ", TokenW - 64f, 2f, 56f, 26f, 17,
+                view.DefendBadge = UiKit.Label(rt, "Defend", Loc.T("battle.defend_badge"), TokenW - 64f, 2f, 56f, 26f, 17,
                     UiTheme.Defend, TextAnchor.MiddleRight, FontStyle.Bold);
-                view.Level = UiKit.Label(rt, "Level", "ур. " + unit.Instance.Level, 8f, 30f, 92f, 20f, 17,
+                view.Level = UiKit.Label(rt, "Level", Loc.F("battle.level", unit.Instance.Level), 8f, 30f, 92f, 20f, 17,
                     UiTheme.Alpha(UiTheme.Text, 0.82f), TextAnchor.MiddleLeft);
                 UiKit.AllowShrink(view.Level, 12);
                 view.HpText = UiKit.Label(rt, "HpText", "", 106f, 30f, TokenW - 116f, 20f, 17,
@@ -260,7 +260,9 @@ namespace AnimalArena
             UiKit.SetBar(view.Sta, instance.StaminaPercent);
             view.HpText.text = Mathf.CeilToInt(instance.CurrentHP) + "/" + Mathf.RoundToInt(instance.Stats.health);
             view.Name.color = dead ? UiTheme.Muted : UiTheme.Text;
-            view.Level.text = dead ? "ур. " + instance.Level + " · выбыл" : "ур. " + instance.Level;
+            view.Level.text = dead
+                ? Loc.F("battle.dead_level", instance.Level)
+                : Loc.F("battle.level", instance.Level);
             view.DefendBadge.gameObject.SetActive(view.Unit.IsDefending && !dead);
         }
 
@@ -316,7 +318,7 @@ namespace AnimalArena
             UiKit.Label(panel.transform, "Name", view.Unit.Instance.Def.Name, 20f, 14f, cardW - 150f, 34f, 26,
                 view.Unit.Instance.Def.IsUnique ? UiTheme.Unique : UiTheme.Text,
                 TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.Label(panel.transform, "Pause", "ПАУЗА", cardW - 140f, 18f, 120f, 26f, 14,
+            UiKit.Label(panel.transform, "Pause", Loc.T("battle.pause"), cardW - 140f, 18f, 120f, 26f, 14,
                 UiTheme.Accent, TextAnchor.MiddleRight, FontStyle.Bold);
 
             var stats = UiKit.Label(panel.transform, "Stats", AnimalCardText.BuildStats(view.Unit.Instance),
@@ -329,7 +331,7 @@ namespace AnimalArena
             skills.lineSpacing = 0.8f;
             UiKit.AllowShrink(skills, 13);
 
-            UiKit.Label(panel.transform, "CloseHint", "Клик вне карточки — закрыть",
+            UiKit.Label(panel.transform, "CloseHint", Loc.T("battle.close_hint"),
                 20f, cardH - 26f, cardW - 40f, 18f, 12, UiTheme.Muted, TextAnchor.MiddleLeft);
 
             Tutorial.OnBattleCardOpened();
@@ -371,8 +373,8 @@ namespace AnimalArena
                 switch (ev.Type)
                 {
                     case BattleEventType.RoundStart:
-                        _roundText.text = "РАУНД " + _engine.Round;
-                        _log.text = "Раунд " + _engine.Round + " — бойцы выбирают действия";
+                        _roundText.text = Loc.F("battle.round", _engine.Round);
+                        _log.text = Loc.F("battle.round_start_log", _engine.Round);
                         yield return Wait(0.2f);
                         break;
 
@@ -381,7 +383,7 @@ namespace AnimalArena
                         if (actorView != null)
                         {
                             RefreshUnit(actorView);
-                            PopupAt(actorView, "ЗАЩИТА", UiTheme.Defend, 22);
+                            PopupAt(actorView, Loc.T("battle.popup_defend"), UiTheme.Defend, 22);
                         }
                         _log.text = ev.Text;
                         yield return Wait(0.35f);
@@ -409,7 +411,7 @@ namespace AnimalArena
                             RefreshUnit(actorView);
                             PopupAt(actorView, "+" + Mathf.RoundToInt(ev.HealAmount), UiTheme.Good, 22);
                         }
-                        if (ev.Stunned && targetView != null) PopupAt(targetView, "ОГЛУШЁН", UiTheme.Defend, 22);
+                        if (ev.Stunned && targetView != null) PopupAt(targetView, Loc.T("battle.popup_stunned"), UiTheme.Defend, 22);
                         _log.text = ev.Text;
                         yield return Wait(0.22f);
                         break;
@@ -432,7 +434,7 @@ namespace AnimalArena
                         Sfx.PlayDodge();
                         if (targetView != null)
                         {
-                            PopupAt(targetView, "ПРОМАХ", UiTheme.Muted, 30);
+                            PopupAt(targetView, Loc.T("battle.popup_miss"), UiTheme.Muted, 30);
                             Game.StartCoroutine(Shake(targetView, 0.12f));
                         }
                         _log.text = ev.Text;
@@ -443,7 +445,7 @@ namespace AnimalArena
                         if (targetView != null)
                         {
                             RefreshUnit(targetView);
-                            PopupAt(targetView, "ПОВЕРЖЕН", UiTheme.Bad, 26);
+                            PopupAt(targetView, Loc.T("battle.popup_dead"), UiTheme.Bad, 26);
                         }
                         _log.text = ev.Text;
                         yield return Wait(0.25f);
@@ -457,7 +459,7 @@ namespace AnimalArena
                     case BattleEventType.Finished:
                         if (ev.Winner == BattleSide.Player) Sfx.PlayVictory();
                         else Sfx.PlayDefeat();
-                        _roundText.text = "БОЙ ОКОНЧЕН";
+                        _roundText.text = Loc.T("battle.finished");
                         _log.text = ev.Text;
                         yield return Wait(0.3f);
                         break;
@@ -510,6 +512,7 @@ namespace AnimalArena
 
         IEnumerator Move(RectTransform rt, Vector2 from, Vector2 to, float duration)
         {
+            duration *= GameConfig.BattlePaceScale;
             float t = 0f;
             while (t < duration)
             {
@@ -523,6 +526,7 @@ namespace AnimalArena
 
         IEnumerator Wait(float seconds)
         {
+            seconds *= GameConfig.BattlePaceScale;
             float t = 0f;
             while (t < seconds)
             {

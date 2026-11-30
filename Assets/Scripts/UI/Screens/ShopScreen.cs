@@ -22,7 +22,7 @@ namespace AnimalArena
         protected override void Build()
         {
             BuildBackground();
-            BuildHeader("МАГАЗИН ЖИВОТНЫХ");
+            BuildHeader(Loc.T("shop.title"));
 
             _count = UiKit.Label(Root, "Count", "", 60f, 112f, 900f, 32f, 20, UiTheme.Muted,
                 TextAnchor.MiddleLeft);
@@ -65,9 +65,9 @@ namespace AnimalArena
                 TextAnchor.UpperLeft);
             card.Stats.lineSpacing = 0.86f;
 
-            card.Price = UiKit.Label(bg.transform, "Price", def.Price + " золота", 16f, h - 44f, 200f, 30f, 22,
+            card.Price = UiKit.Label(bg.transform, "Price", Loc.F("shop.price", def.Price), 16f, h - 44f, 200f, 30f, 22,
                 UiTheme.Accent, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.Label(bg.transform, "Buy", "КУПИТЬ", w - 146f, h - 44f, 130f, 30f, 18, UiTheme.Text,
+            UiKit.Label(bg.transform, "Buy", Loc.T("shop.buy"), w - 146f, h - 44f, 130f, 30f, 18, UiTheme.Text,
                 TextAnchor.MiddleRight, FontStyle.Bold);
 
             card.Hit = bg.gameObject.AddComponent<UiInteractive>();
@@ -100,7 +100,7 @@ namespace AnimalArena
 
             if (_count != null)
             {
-                _count.text = "В инвентаре: " + Game.Profile.StorageCount + "/10   ·   магазин: ур. " + level;
+                _count.text = Loc.F("shop.count", Game.Profile.StorageCount, level);
             }
 
             float growth = Mathf.Pow(GameConfig.StatGrowthPerLevel, level - 1);
@@ -113,11 +113,15 @@ namespace AnimalArena
 
                 var stats = card.Def.BaseStats.Scaled(growth);
                 card.Stats.text =
-                    "<color=" + UiTheme.StatHealthHex + ">ЗДР " + Mathf.RoundToInt(stats.health) + "</color>" +
-                    "   <color=" + UiTheme.StatStrengthHex + ">СИЛ " + Mathf.RoundToInt(stats.strength) + "</color>" +
-                    "   <color=" + UiTheme.StatAgilityHex + ">ЛОВ " + Mathf.RoundToInt(stats.agility) + "</color>\n" +
-                    "<color=" + UiTheme.StatStaminaHex + ">ВЫН " + Mathf.RoundToInt(stats.stamina) + "</color>" +
-                    "   АГР " + Mathf.RoundToInt(stats.aggression);
+                    "<color=" + UiTheme.StatHealthHex + ">" + Loc.T("shop.stat_health") + " " +
+                    Mathf.RoundToInt(stats.health) + "</color>" +
+                    "   <color=" + UiTheme.StatStrengthHex + ">" + Loc.T("shop.stat_strength") + " " +
+                    Mathf.RoundToInt(stats.strength) + "</color>" +
+                    "   <color=" + UiTheme.StatAgilityHex + ">" + Loc.T("shop.stat_agility") + " " +
+                    Mathf.RoundToInt(stats.agility) + "</color>\n" +
+                    "<color=" + UiTheme.StatStaminaHex + ">" + Loc.T("shop.stat_stamina") + " " +
+                    Mathf.RoundToInt(stats.stamina) + "</color>" +
+                    "   " + Loc.T("shop.stat_aggression") + " " + Mathf.RoundToInt(stats.aggression);
             }
         }
     }

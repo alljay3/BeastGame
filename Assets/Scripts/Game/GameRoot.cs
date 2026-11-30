@@ -29,6 +29,7 @@ namespace AnimalArena
         ScreenBase _current;
 
         RectTransform _popup;
+        RectTransform _toastRoot;
         Text _toastText;
         CanvasGroup _toastGroup;
         float _toastTimer;
@@ -45,6 +46,21 @@ namespace AnimalArena
             }
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            Loc.Initialize();
+            Loc.Changed += OnLanguageChanged;
+        }
+
+        void OnDestroy()
+        {
+            Loc.Changed -= OnLanguageChanged;
+            if (Instance == this) Instance = null;
+        }
+
+        void OnLanguageChanged()
+        {
+            if (Canvas == null) return;
+            RebuildUi();
+            Toast(Loc.F("toast.language", Loc.LanguageName));
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -131,6 +147,14 @@ namespace AnimalArena
         void RebuildUiAfterReload()
         {
             Debug.LogWarning("[AnimalArena] Ссылки на экраны потеряны (domain reload) — пересобираю UI.");
+            RebuildUi();
+        }
+
+        /// <summary>Полная перестройка UI (domain reload или смена языка).</summary>
+        void RebuildUi()
+        {
+            // Пересборка во время боя/анимации не должна оставлять старые корутины.
+            StopAllCoroutines();
             HidePopup();
             if (Canvas != null) Destroy(Canvas.gameObject);
             Canvas = null;
@@ -139,6 +163,17 @@ namespace AnimalArena
             PopupLayer = null;
             DragLayer = null;
             ToastLayer = null;
+            TutorialLayer = null;
+            _toastRoot = null;
+            _toastText = null;
+            _toastGroup = null;
+            _current = null;
+            _city = null;
+            _shop = null;
+            _farm = null;
+            _arena = null;
+            _underground = null;
+            _battle = null;
 
             if (Profile == null) Profile = new PlayerProfile();
 
@@ -150,6 +185,30 @@ namespace AnimalArena
 
             string loadMessage = SaveManager.TakeLastLoadMessage();
             if (!string.IsNullOrEmpty(loadMessage)) Toast(loadMessage);
+        }
+
+        // --- Смена языка для проверки в Play Mode ---
+        // Правый клик по компоненту GameRoot в Inspector → «Язык».
+
+        [ContextMenu("Язык/Русский")]
+        void ContextMenuLanguageRussian()
+        {
+            if (!Application.isPlaying) return;
+            Loc.SetLanguage(GameLanguage.Ru);
+        }
+
+        [ContextMenu("Язык/English")]
+        void ContextMenuLanguageEnglish()
+        {
+            if (!Application.isPlaying) return;
+            Loc.SetLanguage(GameLanguage.En);
+        }
+
+        [ContextMenu("Язык/Переключить RU-EN")]
+        void ContextMenuLanguageToggle()
+        {
+            if (!Application.isPlaying) return;
+            Loc.ToggleLanguage();
         }
 
         void BuildCanvas()
@@ -196,6 +255,7 @@ namespace AnimalArena
             UiKit.Stretch(ToastLayer);
 
             var toastBg = UiKit.Img(ToastLayer, "Toast", 560f, 980f, 800f, 64f, UiTheme.Alpha(UiTheme.Card, 0.96f));
+            _toastRoot = toastBg.rectTransform;
             _toastGroup = toastBg.gameObject.AddComponent<CanvasGroup>();
             _toastGroup.alpha = 0f;
             _toastGroup.blocksRaycasts = false;
@@ -270,6 +330,11 @@ namespace AnimalArena
         {
             if (_toastText == null) return;
             _toastText.text = message;
+            // Во время обучения внизу висит подсказка — поднимаем тост выше неё.
+            if (_toastRoot != null)
+            {
+                _toastRoot.anchoredPosition = new Vector2(560f, Tutorial.Active ? -860f : -980f);
+            }
             _toastGroup.alpha = 1f;
             _toastTimer = _toastDuration;
         }
@@ -277,8 +342,9 @@ namespace AnimalArena
         // --- Попап ---
 
         public void ShowPopup(string title, string body, string buttonText, Action onOk, Color accent,
-                              Action onCancel = null, string cancelText = "ОТМЕНА")
+                              Action onCancel = null, string cancelText = null)
         {
+            if (cancelText == null) cancelText = Loc.T("common.cancel");
             HidePopup();
 
             _popup = UiKit.Rect(PopupLayer, "Popup", 0f, 0f, 1920f, 1080f);
@@ -344,13 +410,13 @@ namespace AnimalArena
             if (Profile.TeamCapacity == 0)
             {
                 Sfx.PlayError();
-                Toast("Сначала построй Стойло на Ферме — без него отряд равен 0.");
+                Toast(Loc.T("toast.no_stable"));
                 return;
             }
             if (participants.Count == 0)
             {
                 Sfx.PlayError();
-                Toast("В команде нет живых животных. Загляни на Ферму.");
+                Toast(Loc.T("toast.no_alive"));
                 return;
             }
 
@@ -380,13 +446,13 @@ namespace AnimalArena
         static string RewardsText(RewardInfo info)
         {
             if (info == null) return "";
-            string text = "+" + info.Xp + " опыта";
+            string text = Loc.F("reward.xp", info.Xp);
             if (info.XpMultiplier > 1.01f)
-                text += " <color=#F0B429><b>(×" + info.XpMultiplier.ToString("0.#") + " бонус рекламы)</b></color>";
-            text += "   ·   +" + info.Gold + " золота";
+                text += Loc.F("reward.ad_bonus", info.XpMultiplier.ToString("0.#"));
+            text += Loc.F("reward.gold", info.Gold);
             if (info.LevelUps.Count > 0)
             {
-                text += "\n\nНовый уровень:";
+                text += Loc.T("reward.new_levels");
                 for (int i = 0; i < info.LevelUps.Count; i++) text += "\n" + info.LevelUps[i];
             }
             return text;
@@ -398,26 +464,21 @@ namespace AnimalArena
         {
             if (levelIndex > Profile.ArenaCleared)
             {
-                Toast("Этот уровень Арены ещё закрыт.");
+                Toast(Loc.T("toast.arena_locked"));
                 return;
             }
             if (Profile.TeamCount == 0)
             {
                 Sfx.PlayError();
-                ShowPopup("БОЕВАЯ КОМАНДА НЕ СОБРАНА",
-                    "В боевой команде нет животных.\n\nПеретащи хотя бы одного бойца из инвентаря " +
-                    "в боевую команду на Ферме — и возвращайся на Арену.",
-                    "НА ФЕРМУ", ShowFarm, UiTheme.Bad);
+                ShowPopup(Loc.T("arena.no_team_title"),
+                    Loc.T("arena.no_team_body"),
+                    Loc.T("arena.to_farm"), ShowFarm, UiTheme.Bad);
                 return;
             }
-            if (Profile.TeamAliveCount == 0)
-            {
-                Sfx.PlayError();
-                ShowPopup("БОЕВАЯ КОМАНДА НЕ ГОТОВА",
-                    "Все животные в боевой команде выбыли.\n\nЗайди на Ферму, чтобы восстановить бойцов.",
-                    "НА ФЕРМУ", ShowFarm, UiTheme.Bad);
-                return;
-            }
+
+            // Новая серия Арены всегда начинается с полного здоровья.
+            // Внутри серии здоровье сохраняется между боями.
+            Profile.RestoreTeamFully();
 
             Profile.ActiveArenaLevel = Mathf.Clamp(levelIndex, 0, ArenaDatabase.Levels.Count - 1);
             Profile.ActiveBattleIndex = 0;
@@ -441,10 +502,15 @@ namespace AnimalArena
                 if (dummy != null) enemies = new List<AnimalInstance> { AnimalInstance.CreateEnemy(dummy, 1) };
             }
 
-            string title = "АРЕНА · УРОВЕНЬ " + (Profile.ActiveArenaLevel + 1) +
-                           " · БОЙ " + (Profile.ActiveBattleIndex + 1) + "/" + level.Battles.Count;
+            string title = Loc.F("arena.battle_title", Profile.ActiveArenaLevel + 1,
+                Profile.ActiveBattleIndex + 1, level.Battles.Count);
 
-            BeginBattle(title, enemies, 2f, OnArenaBattleFinished);
+            // Подпольный контракт — необязательный бонус: 2 победы в Подполье
+            // перед уровнем Арены дают +25% к опыту и золоту.
+            float contractBonus = Profile.UndergroundContractReady
+                ? 1f + GameConfig.UndergroundContractBonus
+                : 1f;
+            BeginBattle(title, enemies, GameConfig.ArenaXpMultiplier * contractBonus, OnArenaBattleFinished);
         }
 
         void OnArenaBattleFinished(bool won, RewardInfo info)
@@ -465,15 +531,15 @@ namespace AnimalArena
                 if (Tutorial.Active)
                 {
                     Tutorial.Complete();
-                    ShowPopup("ПОРАЖЕНИЕ!",
-                        "Попробуйте собрать другую команду.",
-                        "К АРЕНЕ", ShowArena, UiTheme.Bad);
+                    ShowPopup(Loc.T("arena.defeat_title"),
+                        Loc.T("arena.defeat_body"),
+                        Loc.T("arena.to_arena"), ShowArena, UiTheme.Bad);
                     return;
                 }
 
-                ShowPopup("ПОРАЖЕНИЕ!",
-                    "Попробуйте собрать другую команду.",
-                    "К АРЕНЕ", ShowArena, UiTheme.Bad);
+                ShowPopup(Loc.T("arena.defeat_title"),
+                    Loc.T("arena.defeat_body"),
+                    Loc.T("arena.to_arena"), ShowArena, UiTheme.Bad);
                 return;
             }
 
@@ -483,8 +549,8 @@ namespace AnimalArena
             if (!seriesDone)
             {
                 Profile.ActiveBattleIndex++;
-                ShowPopup("ПОБЕДА", RewardsText(info) + "\n\nДальше — следующий бой серии.",
-                    "СЛЕДУЮЩИЙ БОЙ", StartNextArenaBattle, UiTheme.Good);
+                ShowPopup(Loc.T("arena.win_title"), RewardsText(info) + Loc.T("arena.next_battle_note"),
+                    Loc.T("arena.next_battle"), StartNextArenaBattle, UiTheme.Good);
                 return;
             }
 
@@ -494,6 +560,9 @@ namespace AnimalArena
             Profile.RestoreTeamFully(); // полное исцеление после серии
             bool firstClear = levelIndex >= Profile.ArenaCleared;
             if (firstClear) Profile.ArenaCleared = levelIndex + 1;
+            // Контракт «сгорает» после нового пройденного уровня — к следующему нужно
+            // снова набрать 2 победы в Подполье. Повторное прохождение не сбрасывает прогресс.
+            if (firstClear) Profile.UndergroundWinsSinceArenaClear = 0;
             Profile.ActiveArenaLevel = -1;
             Profile.ActiveBattleIndex = 0;
 
@@ -511,12 +580,11 @@ namespace AnimalArena
             string body = RewardsText(info);
             if (granted.Count > 0)
             {
-                body += "\n\n<color=#C77DFF><b>Получено уникальное животное:</b>\n" +
-                        string.Join(", ", granted.ToArray()) + "</color>";
+                body += Loc.F("arena.unique_reward", string.Join(", ", granted.ToArray()));
             }
 
-            ShowPopup("УРОВЕНЬ " + (levelIndex + 1) + " ПРОЙДЕН", body,
-                "К АРЕНЕ", ShowArena, UiTheme.Accent);
+            ShowPopup(Loc.F("arena.level_cleared_title", levelIndex + 1), body,
+                Loc.T("arena.to_arena"), ShowArena, UiTheme.Accent);
         }
 
         // --- Подпольные бои ---
@@ -534,30 +602,53 @@ namespace AnimalArena
             string name;
             GetUndergroundSetup(difficulty, out count, out level, out multiplier, out name);
 
-            if (Profile.TeamAliveCount == 0)
+            if (Profile.TeamCount == 0)
             {
                 Sfx.PlayError();
-                Toast("В команде нет живых животных. Загляни на Ферму.");
+                Toast(Loc.T("toast.no_team_animals"));
                 return;
             }
 
+            // Каждый подпольный бой — отдельный бой, начинается с полного здоровья.
+            Profile.RestoreTeamFully();
+
             var enemies = CreateRandomEnemies(count, level);
-            string title = "ПОДПОЛЬЕ · " + name + " · " + count + " на " + Profile.TeamAliveCount;
+            string title = Loc.F("underground.battle_title", name, count, Profile.TeamAliveCount);
 
             BeginBattle(title, enemies, multiplier, delegate(bool won, RewardInfo info)
             {
-                if (won) Profile.ApplyVetHeal();
-                else Profile.RestoreTeamFully();
-
                 if (won)
                 {
-                    ShowPopup("ПОБЕДА", RewardsText(info), "К ПОДПОЛЬЮ", ShowUnderground, UiTheme.Good);
+                    Profile.ApplyVetHeal();
+
+                    bool wasReady = Profile.UndergroundContractReady;
+                    Profile.RecordUndergroundWin();
+                    if (!wasReady && Profile.UndergroundContractReady)
+                    {
+                        Toast(Loc.F("underground.contract_done_toast",
+                              Mathf.RoundToInt(GameConfig.UndergroundContractBonus * 100f)));
+                    }
+
+                    string body = RewardsText(info);
+                    if (Profile.ArenaCleared >= GameConfig.UndergroundContractFromLevel)
+                    {
+                        int wins = Mathf.Min(Profile.UndergroundWinsSinceArenaClear,
+                            GameConfig.UndergroundContractBattles);
+                        string ready = Profile.UndergroundContractReady
+                            ? Loc.T("underground.contract_progress_ready") : "";
+                        body += Loc.F("underground.contract_progress", wins,
+                            GameConfig.UndergroundContractBattles, ready);
+                    }
+
+                    ShowPopup(Loc.T("arena.win_title"), body, Loc.T("underground.to_underground"),
+                        ShowUnderground, UiTheme.Good);
                 }
                 else
                 {
-                    ShowPopup("ВЫ ПРОИГРАЛИ!",
-                        "Попробуйте ещё раз.",
-                        "К ПОДПОЛЬЮ", ShowUnderground, UiTheme.Bad);
+                    Profile.RestoreTeamFully();
+                    ShowPopup(Loc.T("underground.defeat_title"),
+                        Loc.T("underground.defeat_body"),
+                        Loc.T("underground.to_underground"), ShowUnderground, UiTheme.Bad);
                 }
             });
         }
@@ -568,19 +659,19 @@ namespace AnimalArena
         {
             if (Profile.Gold < def.Price)
             {
-                Toast("Не хватает золота: нужно " + def.Price);
+                Toast(Loc.F("toast.no_gold", def.Price));
                 return false;
             }
             if (!Profile.HasStorageSpace)
             {
-                Toast("Инвентарь заполнен (10/10). Освободи слот на Ферме.");
+                Toast(Loc.T("toast.inventory_full"));
                 return false;
             }
 
             Profile.Gold -= def.Price;
             Profile.AddToStorage(AnimalInstance.CreateForPlayer(def, Profile.ShopAnimalLevel));
             Sfx.PlayPurchase();
-            Toast("Куплен: " + def.Name + " (ур. " + Profile.ShopAnimalLevel + ")");
+            Toast(Loc.F("toast.bought", def.Name, Profile.ShopAnimalLevel));
             SaveManager.SaveNow();
             return true;
         }
@@ -600,18 +691,18 @@ namespace AnimalArena
 
             if (animal.Def.IsUnique)
             {
-                Toast("Уникальных животных нельзя продать — только убрать в их слот.");
+                Toast(Loc.T("toast.unique_not_sell"));
                 return false;
             }
 
             if (!Profile.CanSellAnimal(slot))
             {
-                Toast("Нельзя продать последнее животное — у тебя не останется ни одного.");
+                Toast(Loc.T("toast.last_animal"));
                 return false;
             }
 
             int price = Profile.SellAnimal(slot);
-            Toast("Продан: " + animal.Def.Name + " (ур. " + animal.Level + ") за " + price + " золота");
+            Toast(Loc.F("toast.sold", animal.Def.Name, animal.Level, price));
             RefreshCurrent();
             SaveManager.SaveNow();
             return true;
@@ -624,14 +715,14 @@ namespace AnimalArena
             int level = Profile.GetBuildingLevel(building);
             if (level >= FarmBuildingInfo.MaxLevel)
             {
-                Toast(FarmBuildingInfo.Name(building) + ": максимальный уровень.");
+                Toast(Loc.F("toast.building_max", FarmBuildingInfo.Name(building)));
                 return false;
             }
 
             int cost = FarmBuildingInfo.Cost(building, level + 1);
             if (Profile.Gold < cost)
             {
-                Toast("Не хватает золота: нужно " + cost);
+                Toast(Loc.F("toast.no_gold", cost));
                 return false;
             }
 
@@ -641,13 +732,13 @@ namespace AnimalArena
 
             string extra = "";
             if (building == FarmBuilding.Stable)
-                extra = " · слотов в отряде: " + Profile.TeamCapacity;
+                extra = Loc.F("farm.extra_stable", Profile.TeamCapacity);
             else if (building == FarmBuilding.Kennel)
-                extra = " · животные в магазине: ур. " + Profile.ShopAnimalLevel;
+                extra = Loc.F("farm.extra_kennel", Profile.ShopAnimalLevel);
             else if (building == FarmBuilding.School)
-                extra = " · +" + Mathf.RoundToInt(Profile.XpBonus * 100f) + "% опыта";
+                extra = Loc.F("farm.extra_school", Mathf.RoundToInt(Profile.XpBonus * 100f));
 
-            Toast(FarmBuildingInfo.Name(building) + " → ур. " + (level + 1) + extra);
+            Toast(Loc.F("toast.building_upgraded", FarmBuildingInfo.Name(building), level + 1, extra));
             RefreshCurrent();
             SaveManager.SaveNow();
             return true;

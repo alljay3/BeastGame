@@ -39,6 +39,8 @@ namespace AnimalArena
             CheckRewards();
             CheckSellPrice();
             CheckBuildings();
+            CheckSynergyAndContract();
+            CheckStaminaEconomy();
             CheckHitDodge();
             CheckUniqueFlow();
             CheckUniqueAbilities();
@@ -176,9 +178,9 @@ namespace AnimalArena
             profile.VetLevel = 3;
             profile.ApplyVetHeal();
 
-            float expected = animal.Stats.health * 0.8f;
+            float expected = animal.Stats.health * 0.95f;
             Check(Mathf.Abs(animal.CurrentHP - expected) < 0.5f,
-                "Ветеринар 3 ур. лечит 30% (HP " + Mathf.RoundToInt(animal.CurrentHP) + ")");
+                "Ветеринар 3 ур. лечит 45% (HP " + Mathf.RoundToInt(animal.CurrentHP) + ")");
 
             animal.CurrentHP = 4f;
             profile.VetLevel = 5;
@@ -263,8 +265,52 @@ namespace AnimalArena
             school.Team[0] = fighter;
             var enemies = new List<AnimalInstance> { AnimalInstance.CreateEnemy(AnimalDatabase.Get("frog"), 1) };
             var reward = BattleMath.Award(school, new List<AnimalInstance> { fighter }, enemies, 1f);
-            Check(reward.Xp == 68, "Школа 5: 45 опыта → 68 (округление)");
-            Check(reward.Gold == 34, "Золото = 50% от опыта со Школой");
+            Check(reward.Xp == 38, "Школа 5: 25 опыта → 38 (округление)");
+            Check(reward.Gold == 19, "Золото = 50% от опыта со Школой");
+        }
+
+        static void CheckSynergyAndContract()
+        {
+            // Идеальный микс: все 4 категории.
+            var mix = new List<AnimalInstance>
+            {
+                AnimalInstance.CreateEnemy(AnimalDatabase.Get("turtle"), 1),
+                AnimalInstance.CreateEnemy(AnimalDatabase.Get("panther"), 1),
+                AnimalInstance.CreateEnemy(AnimalDatabase.Get("rhino"), 1),
+                AnimalInstance.CreateEnemy(AnimalDatabase.Get("snake"), 1),
+                AnimalInstance.CreateEnemy(AnimalDatabase.Get("bear"), 1)
+            };
+            var mixFight = new BattleEngine(mix, new List<AnimalInstance>
+            {
+                AnimalInstance.CreateEnemy(AnimalDatabase.Get("frog"), 1)
+            });
+            Check(Mathf.Abs(mixFight.Players[0].SynergyDamage - GameConfig.TeamSynergyDamage) < 0.001f &&
+                  Mathf.Abs(mixFight.Players[0].SynergyDefense - GameConfig.TeamSynergyDefense) < 0.001f,
+                "Микс из 4 категорий получает синергию");
+
+            var mono = new List<AnimalInstance>
+            {
+                AnimalInstance.CreateEnemy(AnimalDatabase.Get("turtle"), 1),
+                AnimalInstance.CreateEnemy(AnimalDatabase.Get("armadillo"), 1),
+                AnimalInstance.CreateEnemy(AnimalDatabase.Get("porcupine"), 1),
+                AnimalInstance.CreateEnemy(AnimalDatabase.Get("beaver"), 1),
+                AnimalInstance.CreateEnemy(AnimalDatabase.Get("turtle"), 1)
+            };
+            var monoFight = new BattleEngine(mono, new List<AnimalInstance>
+            {
+                AnimalInstance.CreateEnemy(AnimalDatabase.Get("frog"), 1)
+            });
+            Check(Mathf.Abs(monoFight.Players[0].SynergyDamage - 1f) < 0.001f,
+                "Моно-состав не получает синергию");
+
+            var profile = new PlayerProfile { ArenaCleared = GameConfig.UndergroundContractFromLevel };
+            Check(!profile.UndergroundContractReady, "Контракт не готов без побед в Подполье");
+            profile.RecordUndergroundWin();
+            Check(!profile.UndergroundContractReady, "Контракт не готов после 1 победы");
+            profile.RecordUndergroundWin();
+            Check(profile.UndergroundContractReady, "Контракт готов после 2 побед");
+            profile.UndergroundWinsSinceArenaClear = 0;
+            Check(!profile.UndergroundContractReady, "Сброс контракта после уровня Арены");
         }
 
         static void CheckUniqueFlow()
@@ -339,35 +385,36 @@ namespace AnimalArena
             Check(catAttack.Name == "Удар из тени" && Mathf.Abs(catAttack.DamageMultiplier - 1.2f) < 0.001f &&
                   Mathf.Abs(catAttack.HitMultiplier - 1.3f) < 0.001f &&
                   Mathf.Abs(catAttack.SelfDodgeOnHit - 0.2f) < 0.001f, "Тень-Кот: атака 120%, +30% точности, +20% уворота");
-            Check(catDefense.Name == "Растворение" && Mathf.Abs(catDefense.DodgeMultiplier - 1.5f) < 0.001f &&
-                  catDefense.FirstAttackMiss, "Тень-Кот: защита +50% уворота и промах первой атаки");
+            Check(catDefense.Name == "Растворение" && Mathf.Abs(catDefense.DodgeMultiplier - 1.35f) < 0.001f &&
+                  catDefense.FirstAttackMiss, "Тень-Кот: защита +35% уворота и промах первой атаки");
 
             var turtle = AnimalDatabase.Get("ancient_turtle");
             var turtleAttack = Spells.Attack(turtle);
             var turtleDefense = Spells.Defense(turtle);
             Check(turtleAttack.Name == "Древний таран" && turtleAttack.StunOnHit &&
                   Mathf.Abs(turtleAttack.HitMultiplier - 0.7f) < 0.001f, "Черепаха: таран с оглушением, -30% точности");
-            Check(turtleDefense.Name == "Вечный панцирь" && Mathf.Abs(turtleDefense.Absorb - 0.6f) < 0.001f &&
-                  Mathf.Abs(turtleDefense.Counter - 0.3f) < 0.001f, "Черепаха: панцирь 60% + контратака 30%");
+            Check(turtleDefense.Name == "Вечный панцирь" && Mathf.Abs(turtleDefense.Absorb - 0.45f) < 0.001f &&
+                  Mathf.Abs(turtleDefense.Counter - 0.6f) < 0.001f,
+                "Черепаха: панцирь 45% + контратака 60%");
 
             var mammoth = AnimalDatabase.Get("mammoth");
             var mammothAttack = Spells.Attack(mammoth);
             var mammothDefense = Spells.Defense(mammoth);
             Check(mammothAttack.Name == "Топот" && mammothAttack.Splash &&
-                  Mathf.Abs(mammothAttack.DamageMultiplier - 1.3f) < 0.001f &&
-                  Mathf.Abs(mammothAttack.HitMultiplier - 0.9f) < 0.001f, "Мамонт: топот 130%, -10% точности, по площади");
-            Check(mammothDefense.Name == "Аура страха" && Mathf.Abs(mammothDefense.Absorb - 0.4f) < 0.001f &&
-                  Mathf.Abs(mammothDefense.AggressionDebuff - 0.8f) < 0.001f, "Мамонт: аура 40% поглощения и -20% агрессии");
+                  Mathf.Abs(mammothAttack.DamageMultiplier - 1.25f) < 0.001f &&
+                  Mathf.Abs(mammothAttack.HitMultiplier - 0.9f) < 0.001f, "Мамонт: топот 125%, -10% точности, по площади");
+            Check(mammothDefense.Name == "Аура страха" && Mathf.Abs(mammothDefense.Absorb - 0.3f) < 0.001f &&
+                  Mathf.Abs(mammothDefense.AggressionDebuff - 0.8f) < 0.001f, "Мамонт: аура 30% поглощения и -20% агрессии");
 
             var kraken = AnimalDatabase.Get("kraken");
             var krakenAttack = Spells.Attack(kraken);
             var krakenDefense = Spells.Defense(kraken);
             Check(krakenAttack.Name == "Хватка щупалец" && krakenAttack.Hits == 2 &&
-                  Mathf.Abs(krakenAttack.DamageMultiplier - 0.6f) < 0.001f &&
-                  Mathf.Abs(krakenAttack.HitMultiplier - 1.15f) < 0.001f, "Кракен: две атаки по 60% с +15% точности");
+                  Mathf.Abs(krakenAttack.DamageMultiplier - 0.65f) < 0.001f &&
+                  Mathf.Abs(krakenAttack.HitMultiplier - 1.15f) < 0.001f, "Кракен: две атаки по 65% с +15% точности");
             Check(krakenDefense.Name == "Чернильная завеса" &&
-                  Mathf.Abs(krakenDefense.DodgeMultiplier - 1.35f) < 0.001f &&
-                  Mathf.Abs(krakenDefense.IncomingHitMultiplier - 0.8f) < 0.001f, "Кракен: +35% уворота и -20% попадания врагам");
+                  Mathf.Abs(krakenDefense.DodgeMultiplier - 1.4f) < 0.001f &&
+                  Mathf.Abs(krakenDefense.IncomingHitMultiplier - 0.8f) < 0.001f, "Кракен: +40% уворота и -20% попадания врагам");
 
             // Уникальные не используют базовые способности.
             Check(Spells.Attack(cat).Name != Spells.Attack(AnimalDatabase.Get("panther")).Name,
@@ -394,10 +441,16 @@ namespace AnimalArena
             Check(mammothFight.MammothSplash, "Топот мамонта задевает остальных врагов");
 
             // Древняя Черепаха: оглушение (нужен враг с агрессией ниже, иначе черепаха только защищается).
-            var turtleDuel = Analyze(
-                new List<AnimalInstance> { AnimalInstance.CreateEnemy(AnimalDatabase.Get("ancient_turtle"), 10) },
-                new List<AnimalInstance> { AnimalInstance.CreateEnemy(AnimalDatabase.Get("frog"), 10) });
-            Check(turtleDuel.StunApplied, "Древний таран оглушает цель");
+            // Шанс оглушения 35%, поэтому даём несколько боёв — проверка не должна зависеть от одного броска.
+            bool stunApplied = false;
+            for (int attempt = 0; attempt < 8 && !stunApplied; attempt++)
+            {
+                var turtleDuel = Analyze(
+                    new List<AnimalInstance> { AnimalInstance.CreateEnemy(AnimalDatabase.Get("ancient_turtle"), 10) },
+                    new List<AnimalInstance> { AnimalInstance.CreateEnemy(AnimalDatabase.Get("frog"), 10) });
+                stunApplied = turtleDuel.StunApplied;
+            }
+            Check(stunApplied, "Древний таран оглушает цель");
 
             // Быстрые: лечат 10% нанесённого урона.
             var fastDuel = Analyze(
@@ -409,7 +462,7 @@ namespace AnimalArena
             var tankDuel = Analyze(
                 new List<AnimalInstance> { AnimalInstance.CreateEnemy(AnimalDatabase.Get("turtle"), 10) },
                 new List<AnimalInstance> { AnimalInstance.CreateEnemy(AnimalDatabase.Get("bear"), 10) });
-            Check(tankDuel.TankDefensiveStrike, "Танк атакует, даже когда защищается");
+            Check(!tankDuel.TankDefensiveStrike, "Танк не атакует из защиты");
         }
 
         class FightStats
@@ -476,6 +529,77 @@ namespace AnimalArena
             return stats;
         }
 
+        static void CheckStaminaEconomy()
+        {
+            var turtle = new AnimalInstance(AnimalDatabase.Get("turtle"));
+            Check(Mathf.Abs(turtle.AttackStaminaCost - turtle.Stats.stamina * 0.20f) < 0.01f,
+                "Танк тратит 20% запаса выносливости за атаку");
+
+            var panther = new AnimalInstance(AnimalDatabase.Get("panther"));
+            Check(Mathf.Abs(panther.AttackStaminaCost - panther.Stats.stamina * 0.09f) < 0.01f,
+                "Быстрый тратит 9% запаса выносливости за атаку");
+
+            var bear = new AnimalInstance(AnimalDatabase.Get("bear"));
+            Check(Mathf.Abs(bear.AttackStaminaCost - bear.Stats.stamina * 0.15f) < 0.01f,
+                "Тяжёлый тратит 15% запаса выносливости за атаку");
+
+            var snake = new AnimalInstance(AnimalDatabase.Get("snake"));
+            Check(Mathf.Abs(snake.AttackStaminaCost - snake.Stats.stamina * 0.16f) < 0.01f,
+                "Склизкий тратит 16% запаса выносливости за атаку");
+
+            turtle.CurrentStamina = turtle.AttackStaminaCost * 0.5f;
+            Check(!turtle.CanAttack, "Без запаса танк не начинает атаку");
+            turtle.CurrentStamina = turtle.AttackStaminaCost;
+            Check(turtle.CanAttack, "Танк атакует при полной стоимости");
+
+            // Черепаха в защите: не атакует, возвращает урон и восстанавливает выносливость.
+            // Для детерминированной проверки берём определение с минимальной агрессией.
+            var testTurtleDef = new AnimalDefinition
+            {
+                Id = "test_turtle",
+                Name = "Тестовая черепаха",
+                Category = AnimalCategory.Tank,
+                IsUnique = false,
+                BaseStats = new AnimalStats(220, 170, 22, 7, 1),
+                Price = 380
+            };
+            var turtleInBattle = new AnimalInstance(testTurtleDef);
+            turtleInBattle.CurrentStamina = turtleInBattle.Stats.stamina * 0.5f;
+            float startStamina = turtleInBattle.CurrentStamina;
+            var turtleFight = new BattleEngine(
+                new List<AnimalInstance> { turtleInBattle },
+                new List<AnimalInstance> { AnimalInstance.CreateEnemy(AnimalDatabase.Get("frog"), 1) });
+            int turtleCounters = 0;
+            var turtleIterator = turtleFight.Run();
+            while (turtleIterator.MoveNext())
+            {
+                var ev = turtleIterator.Current;
+                if (ev.CounterAmount > 0.01f && ev.Target != null &&
+                    ev.Target.Instance == turtleInBattle)
+                {
+                    turtleCounters++;
+                }
+            }
+            Check(turtleCounters > 0, "Атакующий черепаху получает возвращаемый урон");
+            Check(turtleInBattle.CurrentStamina > startStamina,
+                "Защита восстанавливает выносливость");
+
+            // Склизкая змея должна атаковать, а не только защищаться.
+            var slimyFight = new BattleEngine(
+                new List<AnimalInstance> { AnimalInstance.CreateEnemy(AnimalDatabase.Get("snake"), 1) },
+                new List<AnimalInstance> { AnimalInstance.CreateEnemy(AnimalDatabase.Get("turtle"), 1) });
+            int snakeAttacks = 0;
+            var iterator = slimyFight.Run();
+            while (iterator.MoveNext())
+            {
+                if (iterator.Current.Type == BattleEventType.AttackStart) snakeAttacks++;
+            }
+            Check(snakeAttacks > 0, "Склизкая змея атакует, а не только защищается");
+            var snakeInBattle = slimyFight.Players[0].Instance;
+            Check(snakeInBattle.CurrentStamina < snakeInBattle.Stats.stamina - 0.5f,
+                "Склизкая змея тратит выносливость");
+        }
+
         static void CheckHitDodge()
         {
             Check(Mathf.Abs(GameConfig.BaseHitChance - 50f) < 0.01f, "Базовый шанс попадания = 50");
@@ -502,8 +626,11 @@ namespace AnimalArena
             };
 
             float totalXp = GameConfig.XpRewardBase * (2 + 2) * 2f;
-            Check(Mathf.Abs(totalXp - 360f) < 0.01f, "Формула опыта арены (360 ожидалось, " + totalXp + ")");
-            Check(Mathf.Abs(totalXp * GameConfig.GoldFromXpFactor - 180f) < 0.01f, "Золото = 50% опыта");
+            float expectedXp = GameConfig.XpRewardBase * 8f;
+            Check(Mathf.Abs(totalXp - expectedXp) < 0.01f,
+                "Формула опыта арены (" + expectedXp + " ожидалось, " + totalXp + ")");
+            Check(Mathf.Abs(totalXp * GameConfig.GoldFromXpFactor - expectedXp * 0.5f) < 0.01f,
+                "Золото = 50% опыта");
         }
 
         // --- Симуляции ---

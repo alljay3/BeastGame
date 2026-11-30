@@ -24,7 +24,14 @@ namespace AnimalArena
         public float IncomingHitMultiplier = 1f; // защита Кракена
         public bool IsDefending;
 
+        /// <summary>Постоянный бонус команды «идеальный микс» (все 4 категории).</summary>
+        public float SynergyDamage = 1f;
+        /// <summary>Множитель получаемого урона от синергии (меньше 1 — меньше урона).</summary>
+        public float SynergyDefense = 1f;
+
         public bool FirstAttackAutoMiss; // защита Тень-Кота
+        /// <summary>Растворение срабатывает один раз за бой, а не каждый раунд.</summary>
+        public bool FirstAttackMissConsumed;
         public bool StunPending;         // оглушение на следующее действие
         public bool StunnedNow;          // оглушён прямо сейчас (теряет атаку в этом раунде)
 
@@ -82,7 +89,7 @@ namespace AnimalArena
             CounterOfIncoming = spell.CounterOfIncoming;
             DodgeMultiplier = spell.DodgeMultiplier <= 0f ? 1f : spell.DodgeMultiplier;
             IncomingHitMultiplier = spell.IncomingHitMultiplier <= 0f ? 1f : spell.IncomingHitMultiplier;
-            FirstAttackAutoMiss = spell.FirstAttackMiss;
+            FirstAttackAutoMiss = spell.FirstAttackMiss && !FirstAttackMissConsumed;
         }
     }
 }

@@ -36,7 +36,18 @@ namespace AnimalArena
     {
         /// <summary>Порядок зарезервированных слотов и условие получения.</summary>
         public static readonly string[] UniqueOrder = { "shadow_cat", "ancient_turtle", "mammoth", "kraken" };
-        public static readonly string[] UniqueHints = { "АРЕНА 5", "АРЕНА 10", "АРЕНА 10", "АРЕНА 15" };
+
+        /// <summary>Подсказка, на каком уровне Арены выдаётся уникальное животное.</summary>
+        public static string UniqueHint(int index)
+        {
+            switch (index)
+            {
+                case 0: return Loc.T("unique.hint_arena5");
+                case 1:
+                case 2: return Loc.T("unique.hint_arena10");
+                default: return Loc.T("unique.hint_arena15");
+            }
+        }
 
         public int Gold = GameConfig.StartingGold;
         public readonly AnimalInstance[] Storage = new AnimalInstance[GameConfig.StorageSlots];
@@ -49,6 +60,29 @@ namespace AnimalArena
         public int ArenaCleared; // сколько уровней Арены пройдено
         public int ActiveArenaLevel = -1; // индекс текущего уровня серии, -1 = серии нет
         public int ActiveBattleIndex;
+        /// <summary>Побед в Подполье с момента последнего пройденного уровня Арены.</summary>
+        public int UndergroundWinsSinceArenaClear;
+
+        /// <summary>Контракт действует только перед 4-м уровнем Арены (после 3 пройденных).</summary>
+        public bool UndergroundContractActive
+        {
+            get { return ArenaCleared == GameConfig.UndergroundContractFromLevel; }
+        }
+
+        /// <summary>Контракт выполнен: 4-й уровень Арены даст бонус к опыту и золоту.</summary>
+        public bool UndergroundContractReady
+        {
+            get
+            {
+                return UndergroundContractActive &&
+                       UndergroundWinsSinceArenaClear >= GameConfig.UndergroundContractBattles;
+            }
+        }
+
+        public void RecordUndergroundWin()
+        {
+            UndergroundWinsSinceArenaClear++;
+        }
 
         public int TeamCapacity
         {
@@ -418,6 +452,7 @@ namespace AnimalArena
             ArenaCleared = 0;
             ActiveArenaLevel = -1;
             ActiveBattleIndex = 0;
+            UndergroundWinsSinceArenaClear = 0;
         }
     }
 }

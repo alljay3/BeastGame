@@ -26,6 +26,12 @@ namespace AnimalArena
             BalanceSimulator.RunUniqueDuels(100);
         }
 
+        [MenuItem("Tools/Animal Arena/Run Stamina Report")]
+        public static void RunStaminaReport()
+        {
+            BalanceSimulator.RunStaminaReport();
+        }
+
         [MenuItem("Tools/Animal Arena/Open Game Scene")]
         public static void OpenGameScene()
         {
@@ -39,6 +45,24 @@ namespace AnimalArena
         {
             Tutorial.ResetProgressFlag();
             Debug.Log("Обучение сброшено: следующий запуск начнётся с самого начала.");
+        }
+
+        /// <summary>
+        /// Полный сброс: локальное сохранение и отметка обучения. Если игрок авторизован,
+        /// при следующем запуске свежий профиль перезапишет облачное сохранение.
+        /// </summary>
+        [MenuItem("Tools/Animal Arena/Полный сброс прогресса")]
+        public static void ResetAllProgress()
+        {
+            PlayerPrefs.DeleteKey(SaveManager.PrefsKey);
+            Tutorial.ResetProgressFlag();
+            PlayerPrefs.Save();
+
+            Debug.Log("[AnimalArena] Полный сброс выполнен. Локальное сохранение: " +
+                      (PlayerPrefs.HasKey(SaveManager.PrefsKey) ? "осталось" : "удалено") +
+                      " · обучение: " +
+                      (PlayerPrefs.HasKey(Tutorial.PrefsKey) ? "пройдено" : "сброшено") +
+                      ". Облако перезапишется при следующем запуске.");
         }
     }
 }

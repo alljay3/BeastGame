@@ -32,14 +32,14 @@ namespace AnimalArena
             BuildSoundToggle();
 
             // Здания на картинке: амбар = ферма, лавка = магазин, яма = подполье, камень = арена.
-            AddSpot("ФЕРМА", 150f, 112f, 366f, 282f, Game.ShowFarm, "city.farm");
-            AddSpot("МАГАЗИН", 1284f, 159f, 413f, 282f, Game.ShowShop, "city.shop");
-            AddSpot("ПОДПОЛЬНЫЕ БОИ", 131f, 581f, 450f, 375f, Game.ShowUnderground, "city.underground");
-            AddSpot("АРЕНА", 1265f, 478f, 451f, 366f, Game.ShowArena, "city.arena");
+            AddSpot(Loc.T("city.farm_title"), 150f, 112f, 366f, 282f, Game.ShowFarm, "city.farm");
+            AddSpot(Loc.T("city.shop_title"), 1284f, 159f, 413f, 282f, Game.ShowShop, "city.shop");
+            AddSpot(Loc.T("city.underground_title"), 131f, 581f, 450f, 375f, Game.ShowUnderground, "city.underground");
+            AddSpot(Loc.T("city.arena_title"), 1265f, 478f, 451f, 366f, Game.ShowArena, "city.arena");
 
             // Подсказка внизу слева.
             UiKit.Img(Root, "HintBg", 24f, 984f, 700f, 56f, new Color(0f, 0f, 0f, 0.42f));
-            UiKit.Label(Root, "Hint", "Нажми на здание", 40f, 994f, 700f, 40f, 27,
+            UiKit.Label(Root, "Hint", Loc.T("city.hint"), 40f, 994f, 700f, 40f, 27,
                 UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             // Панель с названием здания при наведении.

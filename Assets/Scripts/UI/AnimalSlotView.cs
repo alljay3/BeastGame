@@ -90,7 +90,8 @@ namespace AnimalArena
                 _empty.gameObject.SetActive(true);
                 _empty.color = UiTheme.Muted;
                 _empty.fontSize = 14;
-                _empty.text = "<color=#8695A8><b>ЗАКРЫТО</b></color>\n<color=#5C6675>СТОЙЛО</color>";
+                _empty.text = "<color=#8695A8><b>" + Loc.T("farm.slot_locked") + "</b></color>\n<color=#5C6675>" +
+                              Loc.T("farm.slot_stable") + "</color>";
                 _name.gameObject.SetActive(false);
                 _info.gameObject.SetActive(false);
                 ApplyFrame();
@@ -144,7 +145,7 @@ namespace AnimalArena
             }
 
             _name.text = animal.Def.Name;
-            _info.text = "ур." + animal.Level;
+            _info.text = Loc.F("common.level_short", animal.Level);
 
             ApplyFrame();
         }
@@ -157,7 +158,7 @@ namespace AnimalArena
 
         string UniqueHint()
         {
-            return PlayerProfile.UniqueHints[Index];
+            return PlayerProfile.UniqueHint(Index);
         }
 
         // --- Drag & drop ---

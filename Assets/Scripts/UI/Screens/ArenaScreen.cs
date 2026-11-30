@@ -16,12 +16,13 @@ namespace AnimalArena
         }
 
         readonly List<LevelCard> _cards = new List<LevelCard>();
+        Text _contractText;
 
         protected override void Build()
         {
             int total = ArenaDatabase.Levels.Count;
             BuildImageBackground(GameArt.Arena, 0.62f);
-            BuildHeader("АРЕНА · " + total + " УРОВНЕЙ");
+            BuildHeader(Loc.F("arena.title", total));
 
             const float cardW = 340f;
             const float cardH = 180f;
@@ -40,13 +41,14 @@ namespace AnimalArena
             }
 
             var info = UiKit.Img(Root, "Info", 74f, 742f, 1772f, 258f, UiTheme.Panel);
-            UiKit.Label(info.transform, "Title", "КАК РАБОТАЕТ АРЕНА", 28f, 16f, 800f, 32f, 23,
+            UiKit.Label(info.transform, "Title", Loc.T("arena.how"), 28f, 16f, 800f, 32f, 23,
                 UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.Label(info.transform, "Tip",
-                "• Уровень — это серия боёв. Внутри серии здоровье животных сохраняется.\n" +
-                "• Ветеринарная станция на Ферме лечит между боями серии.\n" +
-                "• Победа на 5, 10 и 15 уровнях открывает уникальное животное.",
-                28f, 62f, 1716f, 180f, 19, UiTheme.Muted, TextAnchor.UpperLeft);
+            UiKit.Label(info.transform, "Tip", Loc.T("arena.tips"),
+                28f, 58f, 1716f, 148f, 19, UiTheme.Muted, TextAnchor.UpperLeft);
+
+            _contractText = UiKit.Label(info.transform, "Contract", "", 28f, 214f, 1716f, 32f, 19,
+                UiTheme.Accent, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiKit.AllowShrink(_contractText, 14);
         }
 
         LevelCard BuildCard(ArenaLevel level, float x, float y, float w, float h)
@@ -55,12 +57,12 @@ namespace AnimalArena
             var bg = UiKit.Img(Root, "Arena_" + level.Index, x, y, w, h, UiTheme.Card);
             card.Background = bg;
 
-            var num = UiKit.Label(bg.transform, "Num", "УРОВЕНЬ " + (level.Index + 1), 18f, 8f, 150f, 30f, 23,
+            var num = UiKit.Label(bg.transform, "Num", Loc.F("arena.level", level.Index + 1), 18f, 8f, 150f, 30f, 23,
                 UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.AllowShrink(num, 17);
             if (BattleMath.IsUniqueArenaLevel(level.Index))
             {
-                var unique = UiKit.Label(bg.transform, "Unique", "◆ УНИКАЛЬНЫЙ", 168f, 8f, w - 186f, 30f, 20,
+                var unique = UiKit.Label(bg.transform, "Unique", Loc.T("arena.unique"), 168f, 8f, w - 186f, 30f, 20,
                     UiTheme.Unique, TextAnchor.MiddleRight, FontStyle.Bold);
                 UiKit.AllowShrink(unique, 14);
             }
@@ -79,6 +81,7 @@ namespace AnimalArena
         public override void Refresh()
         {
             base.Refresh();
+            RefreshContractText();
 
             for (int i = 0; i < _cards.Count; i++)
             {
@@ -89,24 +92,75 @@ namespace AnimalArena
 
                 if (cleared)
                 {
-                    card.Status.text = "ПРОЙДЕН · ПОВТОР";
+                    card.Status.text = Loc.T("arena.status_cleared");
                     card.Status.color = UiTheme.Good;
                     card.Background.color = UiTheme.PanelAlt;
                 }
                 else if (available)
                 {
-                    card.Status.text = "ДОСТУПЕН";
+                    card.Status.text = Loc.T("arena.status_available");
                     card.Status.color = UiTheme.Accent;
                     card.Background.color = UiTheme.Card;
                 }
                 else
                 {
-                    card.Status.text = "ЗАКРЫТ";
+                    card.Status.text = Loc.T("arena.status_locked");
                     card.Status.color = UiTheme.Bad;
                     card.Background.color = Color.Lerp(UiTheme.Card, UiTheme.Bg, 0.55f);
                 }
 
+                float enemyPower = ArenaDatabase.Levels[card.Index].EnemyStatMultiplier;
+                if (enemyPower > 1.01f)
+                {
+                    card.Status.text += Loc.F("arena.enemy_bonus",
+                        Mathf.RoundToInt((enemyPower - 1f) * 100f));
+                }
+
                 card.Hit.Enabled = delegate { return unlocked; };
+            }
+        }
+
+        void RefreshContractText()
+        {
+            if (_contractText == null) return;
+
+            var profile = Game.Profile;
+            if (profile.ArenaCleared < GameConfig.UndergroundContractFromLevel)
+            {
+                _contractText.color = UiTheme.Muted;
+                _contractText.text = Loc.F("arena.contract_locked",
+                    Mathf.RoundToInt(GameConfig.UndergroundContractBonus * 100f));
+                return;
+            }
+
+            if (profile.ArenaCleared >= ArenaDatabase.Levels.Count)
+            {
+                _contractText.color = UiTheme.Good;
+                _contractText.text = Loc.T("arena.cleared_all");
+                return;
+            }
+
+            if (!profile.UndergroundContractActive)
+            {
+                _contractText.color = UiTheme.Muted;
+                _contractText.text = Loc.T("arena.contract_closed");
+                return;
+            }
+
+            int wins = Mathf.Min(profile.UndergroundWinsSinceArenaClear,
+                GameConfig.UndergroundContractBattles);
+            if (profile.UndergroundContractReady)
+            {
+                _contractText.color = UiTheme.Good;
+                _contractText.text = Loc.F("arena.contract_ready",
+                    Mathf.RoundToInt(GameConfig.UndergroundContractBonus * 100f));
+            }
+            else
+            {
+                _contractText.color = UiTheme.Accent;
+                _contractText.text = Loc.F("arena.contract_active", wins,
+                    GameConfig.UndergroundContractBattles,
+                    Mathf.RoundToInt(GameConfig.UndergroundContractBonus * 100f));
             }
         }
     }

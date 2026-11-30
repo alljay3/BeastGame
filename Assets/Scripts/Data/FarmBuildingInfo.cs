@@ -25,10 +25,10 @@ namespace AnimalArena
         {
             switch (building)
             {
-                case FarmBuilding.Vet: return "ВЕТЕРИНАР";
-                case FarmBuilding.Stable: return "СТОЙЛО";
-                case FarmBuilding.School: return "ШКОЛА";
-                default: return "ПИТОМНИК";
+                case FarmBuilding.Vet: return Loc.T("building.vet");
+                case FarmBuilding.Stable: return Loc.T("building.stable");
+                case FarmBuilding.School: return Loc.T("building.school");
+                default: return Loc.T("building.kennel");
             }
         }
 
@@ -37,10 +37,10 @@ namespace AnimalArena
             // Без эмодзи: шрифт прототипа их не содержит.
             switch (building)
             {
-                case FarmBuilding.Vet: return "ВЕТ";
-                case FarmBuilding.Stable: return "СТ";
-                case FarmBuilding.School: return "ШК";
-                default: return "ПТ";
+                case FarmBuilding.Vet: return Loc.T("building.vet.icon");
+                case FarmBuilding.Stable: return Loc.T("building.stable.icon");
+                case FarmBuilding.School: return Loc.T("building.school.icon");
+                default: return Loc.T("building.kennel.icon");
             }
         }
 
@@ -78,23 +78,23 @@ namespace AnimalArena
             {
                 case FarmBuilding.Vet:
                     return level <= 0
-                        ? "не построена\nлечение после боя"
-                        : "лечит " + (level * 10) + "% макс. здоровья\nпосле боя серии";
+                        ? Loc.T("building.vet.not_built")
+                        : Loc.F("building.vet.effect", level * 15);
                 case FarmBuilding.Stable:
-                    return "боевых слотов: " + level + " / " + MaxLevel +
-                           (level <= 0 ? "\nбез стойла отряд = 0" : "\n+1 слот за уровень");
+                    return Loc.F("building.stable.effect", level, MaxLevel) +
+                           (level <= 0 ? Loc.T("building.stable.no_stable") : Loc.T("building.stable.per_level"));
                 case FarmBuilding.School:
-                    return "+" + (level * 10) + "% опыта за бой";
+                    return Loc.F("building.school.effect", level * 10);
                 default:
-                    return "животные в магазине:\nур. " + (level + 1);
+                    return Loc.F("building.kennel.effect", level + 1);
             }
         }
 
         public static string ShortLevelText(FarmBuilding building, int level)
         {
-            if (level >= MaxLevel) return "ур. " + MaxLevel + "/" + MaxLevel + " · МАКС";
-            if (level <= 0) return "не построено";
-            return "ур. " + level + "/" + MaxLevel;
+            if (level >= MaxLevel) return Loc.F("building.level_max", MaxLevel, MaxLevel);
+            if (level <= 0) return Loc.T("building.level_not_built");
+            return Loc.F("building.level", level, MaxLevel);
         }
     }
 }

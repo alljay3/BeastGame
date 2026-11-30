@@ -42,6 +42,34 @@ namespace AnimalArena
                 Enemies.Add(unit);
                 AllUnits.Add(unit);
             }
+
+            ApplyTeamSynergy(Players);
+            ApplyTeamSynergy(Enemies);
+        }
+
+        /// <summary>
+        /// Идеальный микс: если в отряде есть все 4 категории, команда получает
+        /// +10% урона и -10% получаемого урона. Случайный враг собирает такое редко.
+        /// </summary>
+        static void ApplyTeamSynergy(List<BattleUnit> units)
+        {
+            bool[] seen = new bool[4];
+            int distinct = 0;
+            for (int i = 0; i < units.Count; i++)
+            {
+                int category = (int)units[i].Category;
+                if (category < 0 || category >= seen.Length || seen[category]) continue;
+                seen[category] = true;
+                distinct++;
+            }
+
+            if (distinct < 4) return;
+
+            for (int i = 0; i < units.Count; i++)
+            {
+                units[i].SynergyDamage = GameConfig.TeamSynergyDamage;
+                units[i].SynergyDefense = GameConfig.TeamSynergyDefense;
+            }
         }
 
         List<BattleUnit> Opponents(BattleUnit unit)
@@ -64,7 +92,7 @@ namespace AnimalArena
                 {
                     float playerHp = HpFraction(Players);
                     float enemyHp = HpFraction(Enemies);
-                    Finish(playerHp >= enemyHp ? BattleSide.Player : BattleSide.Enemy, "Лимит раундов: победа по остатку здоровья");
+                    Finish(playerHp >= enemyHp ? BattleSide.Player : BattleSide.Enemy, Loc.T("battle.finish_limit"));
                     yield return new BattleEvent
                     {
                         Type = BattleEventType.Finished,
@@ -79,7 +107,7 @@ namespace AnimalArena
                 {
                     float playerHp = HpFraction(Players);
                     float enemyHp = HpFraction(Enemies);
-                    Finish(playerHp >= enemyHp ? BattleSide.Player : BattleSide.Enemy, "Бой затянулся: победа по остатку здоровья");
+                    Finish(playerHp >= enemyHp ? BattleSide.Player : BattleSide.Enemy, Loc.T("battle.finish_stall"));
                     yield return new BattleEvent
                     {
                         Type = BattleEventType.Finished,
@@ -95,7 +123,7 @@ namespace AnimalArena
                 _actedThisRound.Clear();
                 _stunForcedDefenders.Clear();
 
-                yield return new BattleEvent { Type = BattleEventType.RoundStart, Text = "Раунд " + Round };
+                yield return new BattleEvent { Type = BattleEventType.RoundStart, Text = Loc.F("battle.round", Round) };
 
                 var alivePlayers = Players.Where(u => u.IsAlive).ToList();
                 var aliveEnemies = Enemies.Where(u => u.IsAlive).ToList();
@@ -156,18 +184,8 @@ namespace AnimalArena
 
                     yield return BattleEvent.Make(BattleEventType.Defend, unit, null,
                         _stunForcedDefenders.Contains(unit)
-                            ? unit.Instance.Def.Name + ": оглушён, только защищается"
-                            : unit.Instance.Def.Name + ": " + spell.Name);
-
-                    if (spell.AttackWhileDefending)
-                    {
-                        var target = PickTarget(unit);
-                        if (target != null)
-                        {
-                            var routine = AttackRoutine(unit, target, 0.5f, false, false);
-                            while (routine.MoveNext()) yield return routine.Current;
-                        }
-                    }
+                            ? Loc.F("battle.log_stun_defend", unit.Instance.Def.Name)
+                            : Loc.F("battle.log_defend", unit.Instance.Def.Name, spell.Name));
                 }
 
                 // 2. Затем атакующие.
@@ -183,7 +201,7 @@ namespace AnimalArena
                         unit.ApplyDefense(stunSpell);
                         _actedThisRound.Add(unit);
                         yield return BattleEvent.Make(BattleEventType.Defend, unit, null,
-                            unit.Instance.Def.Name + ": оглушён, только защищается");
+                            Loc.F("battle.log_stun_defend", unit.Instance.Def.Name));
                         continue;
                     }
 
@@ -193,7 +211,7 @@ namespace AnimalArena
                         unit.ApplyDefense(exhaustedSpell);
                         _actedThisRound.Add(unit);
                         yield return BattleEvent.Make(BattleEventType.Defend, unit, null,
-                            unit.Instance.Def.Name + ": нет выносливости, защищается");
+                            Loc.F("battle.log_no_stamina", unit.Instance.Def.Name));
                         continue;
                     }
 
@@ -206,11 +224,15 @@ namespace AnimalArena
                     _actedThisRound.Add(unit);
                 }
 
-                // 3. Конец раунда: сбрасываем защиту и модификаторы, восстанавливаем выносливость.
+                // 3. Конец раунда: выносливость восстанавливают только защищавшиеся.
                 foreach (var unit in AllUnits)
                 {
+                    bool defended = unit.IsDefending;
                     unit.ResetRoundModifiers();
-                    if (unit.IsAlive) unit.Instance.RestoreStaminaPercent(GameConfig.StaminaRegenPerRound);
+                    if (unit.IsAlive && defended)
+                    {
+                        unit.Instance.RestoreStaminaPercent(GameConfig.StaminaRegenPerRound);
+                    }
                 }
 
                 _pendingDebuffTargets.Clear();
@@ -220,7 +242,7 @@ namespace AnimalArena
                 else _idleRounds++;
                 _damageThisRound = false;
 
-                yield return new BattleEvent { Type = BattleEventType.RoundEnd, Text = "Конец раунда " + Round };
+                yield return new BattleEvent { Type = BattleEventType.RoundEnd, Text = Loc.F("battle.round", Round) };
             }
         }
 
@@ -238,25 +260,32 @@ namespace AnimalArena
 
         /// <summary>
         /// Одна атака (может состоять из нескольких ударов — Кракен).
-        /// damageScale = 0.5 для удара танка из защиты.
+        /// damageScale — сила удара, spendStamina — списывать ли стоимость атаки.
         /// </summary>
         IEnumerator<BattleEvent> AttackRoutine(BattleUnit unit, BattleUnit firstTarget,
                                                float damageScale, bool spendStamina, bool lunge)
         {
             SpellInfo spell = unit.AttackSpell;
 
-            // Расход выносливости = 100% силы (один раз за атаку, даже при промахе).
-            if (spendStamina) unit.Instance.SpendStamina(unit.Instance.Stats.strength);
+            // Стоимость списывается один раз за атаку, даже при промахе.
+            if (spendStamina)
+            {
+                unit.Instance.SpendStamina(unit.Instance.AttackStaminaCost);
+            }
 
             BattleUnit target = firstTarget;
             if (lunge)
             {
                 yield return BattleEvent.Make(BattleEventType.AttackStart, unit, target,
-                    unit.Instance.Def.Name + ": " + spell.Name);
+                    Loc.F("battle.log_defend", unit.Instance.Def.Name, spell.Name));
             }
 
             bool forcedMiss = target != null && target.FirstAttackAutoMiss;
-            if (forcedMiss) target.FirstAttackAutoMiss = false;
+            if (forcedMiss)
+            {
+                target.FirstAttackAutoMiss = false;
+                target.FirstAttackMissConsumed = true;
+            }
 
             int hits = Mathf.Max(1, spell.Hits);
             for (int h = 0; h < hits; h++)
@@ -273,18 +302,23 @@ namespace AnimalArena
                 if (!hit)
                 {
                     yield return BattleEvent.Make(BattleEventType.Miss, unit, target,
-                        target.Instance.Def.Name + (forcedMiss ? " растворяется — промах" : " уворачивается"));
+                        forcedMiss
+                            ? Loc.F("battle.log_vanished", target.Instance.Def.Name)
+                            : Loc.F("battle.log_miss", target.Instance.Def.Name));
                     continue;
                 }
 
-                float rawDamage = unit.Instance.Stats.strength * spell.DamageMultiplier * damageScale;
+                float rawDamage = unit.Instance.Stats.strength * spell.DamageMultiplier * damageScale *
+                                  unit.SynergyDamage;
                 float absorbed = rawDamage * target.ShieldAbsorb;
-                float damage = Mathf.Max(0f, rawDamage - absorbed);
+                float damage = Mathf.Max(0f, rawDamage - absorbed) * target.SynergyDefense;
 
                 target.Instance.Damage(damage);
                 if (damage > 0.01f) _damageThisRound = true;
                 // Контратака: доля поглощённого (танк/черепаха) + доля исходной атаки (склизкие).
-                float counter = absorbed * target.CounterRatio + rawDamage * target.CounterOfIncoming;
+                // В защите нет атак и нет трат выносливости — только возвращаемый урон.
+                float counter = (absorbed * target.CounterRatio + rawDamage * target.CounterOfIncoming) *
+                                target.SynergyDamage * unit.SynergyDefense;
                 if (counter > 0.01f)
                 {
                     unit.Instance.Damage(counter);
@@ -301,7 +335,8 @@ namespace AnimalArena
                 if (spell.SelfDodgeOnHit > 0f) unit.DodgeMultiplier *= 1f + spell.SelfDodgeOnHit;
 
                 bool stunned = false;
-                if (spell.StunOnHit && target.IsAlive)
+                if (spell.StunOnHit && target.IsAlive &&
+                    (spell.StunChance <= 0f || Random.value < spell.StunChance))
                 {
                     stunned = true;
                     if (_attackersThisRound.Contains(target) && !_actedThisRound.Contains(target)) target.StunnedNow = true;
@@ -317,23 +352,20 @@ namespace AnimalArena
                     CounterAmount = counter,
                     HealAmount = heal,
                     Stunned = stunned,
-                    Text = target.Instance.Def.Name + " получает " + Mathf.RoundToInt(damage) +
-                           (counter > 0.01f ? " · контратака " + Mathf.RoundToInt(counter) : "") +
-                           (stunned ? " · оглушён" : "") +
-                           (heal > 0.01f ? " · лечение " + Mathf.RoundToInt(heal) : "")
+                    Text = BuildHitText(target.Instance.Def.Name, damage, counter, stunned, heal)
                 };
                 yield return hitEvent;
 
                 if (!target.IsAlive)
                 {
                     yield return BattleEvent.Make(BattleEventType.Death, target, unit,
-                        target.Instance.Def.Name + " повержен");
+                        Loc.F("battle.log_death", target.Instance.Def.Name));
                 }
 
                 if (!unit.IsAlive)
                 {
                     yield return BattleEvent.Make(BattleEventType.Death, unit, target,
-                        unit.Instance.Def.Name + " повержен контратакой");
+                        Loc.F("battle.log_death_counter", unit.Instance.Def.Name));
                     yield break;
                 }
 
@@ -344,7 +376,7 @@ namespace AnimalArena
                     for (int i = 0; i < others.Count; i++)
                     {
                         var other = others[i];
-                        float splashDamage = damage * 0.5f;
+                        float splashDamage = damage * 0.5f * other.SynergyDefense;
                         other.Instance.Damage(splashDamage);
                         if (splashDamage > 0.01f) _damageThisRound = true;
                         yield return new BattleEvent
@@ -353,12 +385,12 @@ namespace AnimalArena
                             Actor = unit,
                             Target = other,
                             Amount = splashDamage,
-                            Text = other.Instance.Def.Name + " задет топотом на " + Mathf.RoundToInt(splashDamage)
+                            Text = Loc.F("battle.log_splash", other.Instance.Def.Name, Mathf.RoundToInt(splashDamage))
                         };
                         if (!other.IsAlive)
                         {
                             yield return BattleEvent.Make(BattleEventType.Death, other, unit,
-                                other.Instance.Def.Name + " повержен");
+                                Loc.F("battle.log_death", other.Instance.Def.Name));
                         }
                     }
                 }
@@ -396,8 +428,17 @@ namespace AnimalArena
         {
             Finished = true;
             PlayerWon = winner == BattleSide.Player;
-            FinalText = PlayerWon ? "Победа!" : "Поражение";
+            FinalText = PlayerWon ? Loc.T("battle.finish_win") : Loc.T("battle.finish_lose");
             if (!string.IsNullOrEmpty(reason)) FinalText += " (" + reason + ")";
+        }
+
+        static string BuildHitText(string targetName, float damage, float counter, bool stunned, float heal)
+        {
+            string text = Loc.F("battle.log_hit", targetName, Mathf.RoundToInt(damage));
+            if (counter > 0.01f) text += Loc.F("battle.log_counter", Mathf.RoundToInt(counter));
+            if (stunned) text += Loc.T("battle.log_stunned");
+            if (heal > 0.01f) text += Loc.F("battle.log_heal", Mathf.RoundToInt(heal));
+            return text;
         }
 
         static float HpFraction(List<BattleUnit> units)

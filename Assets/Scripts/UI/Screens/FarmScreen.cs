@@ -36,13 +36,13 @@ namespace AnimalArena
         protected override void Build()
         {
             BuildBackground();
-            BuildHeader("ФЕРМА");
+            BuildHeader(Loc.T("farm.title"));
 
             // --- Инвентарь ---
             var inventory = UiKit.Img(Root, "Inventory", 60f, 136f, 800f, 340f, UiTheme.Panel);
-            UiKit.Label(inventory.transform, "Title", "ИНВЕНТАРЬ", 24f, 10f, 460f, 32f, 21,
+            UiKit.Label(inventory.transform, "Title", Loc.T("farm.inventory"), 24f, 10f, 460f, 32f, 21,
                 UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiKit.Label(inventory.transform, "Hint", "Перетащи в команду", 380f, 10f, 396f, 32f, 16,
+            UiKit.Label(inventory.transform, "Hint", Loc.T("farm.drag_hint"), 380f, 10f, 396f, 32f, 16,
                 UiTheme.Muted, TextAnchor.MiddleRight);
 
             _storageViews = new AnimalSlotView[GameConfig.StorageSlots];
@@ -57,7 +57,7 @@ namespace AnimalArena
             // --- Резерв уникальных ---
             var uniquePanel = UiKit.Img(Root, "UniqueReserve", 60f, 490f, 800f, 190f,
                 Color.Lerp(UiTheme.Panel, UiTheme.ReservedFrame, 0.10f));
-            UiKit.Label(uniquePanel.transform, "Title", "УНИКАЛЬНЫЕ", 24f, 10f, 520f, 32f, 21,
+            UiKit.Label(uniquePanel.transform, "Title", Loc.T("farm.unique"), 24f, 10f, 520f, 32f, 21,
                 UiTheme.ReservedText, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             _uniqueViews = new AnimalSlotView[PlayerProfile.UniqueOrder.Length];
@@ -69,7 +69,7 @@ namespace AnimalArena
 
             // --- Команда ---
             var team = UiKit.Img(Root, "Team", 60f, 696f, 800f, 180f, UiTheme.Panel);
-            _teamTitle = UiKit.Label(team.transform, "Title", "БОЕВАЯ КОМАНДА", 24f, 8f, 330f, 32f, 21,
+            _teamTitle = UiKit.Label(team.transform, "Title", Loc.T("farm.team"), 24f, 8f, 330f, 32f, 21,
                 UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
             _teamStatus = UiKit.Label(team.transform, "Status", "", 340f, 8f, 436f, 32f, 21,
                 UiTheme.Accent, TextAnchor.MiddleRight);
@@ -99,11 +99,11 @@ namespace AnimalArena
                 UiTheme.Text, TextAnchor.MiddleLeft);
             UiKit.AllowShrink(_detailsPrice, 12);
 
-            _sellButton = UiKit.Button(details.transform, "ПРОДАТЬ", 700f, 14f, 236f, 44f,
+            _sellButton = UiKit.Button(details.transform, Loc.T("farm.sell"), 700f, 14f, 236f, 44f,
                 UiTheme.Alpha(UiTheme.Bad, 0.7f), SellSelected, 18);
 
             // --- Здания Фермы ---
-            UiKit.Label(Root, "BuildingsTitle", "ЗДАНИЯ ФЕРМЫ · 5 УРОВНЕЙ КАЖДОЕ", 900f, 588f, 700f, 26f, 18,
+            UiKit.Label(Root, "BuildingsTitle", Loc.T("farm.buildings_title"), 900f, 588f, 700f, 26f, 18,
                 UiTheme.Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             for (int i = 0; i < FarmBuildingInfo.Count; i++)
@@ -136,7 +136,7 @@ namespace AnimalArena
                 accent, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.AllowShrink(card.Level, 16);
 
-            card.Button = UiKit.Button(bg.transform, "УЛУЧШИТЬ", 12f, 196f, w - 24f, 46f, UiTheme.PanelAlt,
+            card.Button = UiKit.Button(bg.transform, Loc.T("farm.upgrade"), 12f, 196f, w - 24f, 46f, UiTheme.PanelAlt,
                 delegate { Game.TryUpgradeBuilding(card.Type); }, 16);
 
             if (type == FarmBuilding.Stable) Tutorial.Mark(card.Button.Hit, "farm.upgrade.stable");
@@ -180,7 +180,7 @@ namespace AnimalArena
 
             if (view.Kind == SlotKind.Team && view.Index >= Game.Profile.TeamCapacity)
             {
-                Game.Toast("Слот закрыт: улучши Стойло на Ферме.");
+                Game.Toast(Loc.T("toast.slot_closed"));
                 return;
             }
 
@@ -197,9 +197,9 @@ namespace AnimalArena
             if (!Game.Profile.MoveAnimal(from, to))
             {
                 if (to.Kind == SlotKind.Team && to.Index >= Game.Profile.TeamCapacity)
-                    Game.Toast("Слот закрыт: улучши Стойло на Ферме.");
+                    Game.Toast(Loc.T("toast.slot_closed"));
                 else
-                    Game.Toast("Сюда нельзя: слоты уникальных зарезервированы.");
+                    Game.Toast(Loc.T("toast.reserved_slot"));
                 return;
             }
 
@@ -217,22 +217,20 @@ namespace AnimalArena
 
             if (animal.Def.IsUnique)
             {
-                Game.Toast("Уникальных животных нельзя продать.");
+                Game.Toast(Loc.T("toast.unique_cant_sell"));
                 return;
             }
 
             if (!Game.Profile.CanSellAnimal(slot))
             {
-                Game.Toast("Нельзя продать последнее животное — у тебя не останется ни одного.");
+                Game.Toast(Loc.T("toast.last_animal_sell"));
                 return;
             }
 
             int price = Game.GetSellPrice(animal);
-            Game.ShowPopup("ПРОДАТЬ ЖИВОТНОЕ?",
-                animal.Def.Name + ", уровень " + animal.Level + "\n\n" +
-                "Цена продажи: " + price + " золота\n\n" +
-                "Действие необратимо.",
-                "ПРОДАТЬ " + price,
+            Game.ShowPopup(Loc.T("farm.sell_popup_title"),
+                Loc.F("farm.sell_popup_body", animal.Def.Name, animal.Level, price),
+                Loc.F("farm.sell_popup_ok", price),
                 delegate
                 {
                     if (Game.TrySellAnimal(slot))
@@ -241,7 +239,7 @@ namespace AnimalArena
                         Refresh();
                     }
                 },
-                UiTheme.Bad, delegate { }, "ОТМЕНА");
+                UiTheme.Bad, delegate { }, Loc.T("common.cancel"));
         }
 
         /// <summary>Проверка ручного хит-теста UI (используется автотестом).</summary>
@@ -282,15 +280,16 @@ namespace AnimalArena
                 _uniqueViews[i].Refresh(Game.Profile.UniqueSlots[i], selected);
             }
 
-            _teamTitle.text = "БОЕВАЯ КОМАНДА";
+            _teamTitle.text = Loc.T("farm.team");
             _teamStatus.text = capacity == 0
-                ? "нужно Стойло"
-                : "готовы к бою: " + Game.Profile.TeamAliveCount + "/" + Game.Profile.TeamCount;
+                ? Loc.T("farm.need_stable")
+                : Loc.F("farm.team_status", Game.Profile.TeamAliveCount, Game.Profile.TeamCount);
 
             AnimalInstance animal = _selected.HasValue ? Game.Profile.Get(_selected.Value) : null;
             bool emptyUnique = animal == null && _selected.HasValue && _selected.Value.Kind == SlotKind.Unique;
 
-            _detailsTitle.text = animal != null ? animal.Def.Name : (emptyUnique ? "Резерв уникального" : "—");
+            _detailsTitle.text = animal != null ? animal.Def.Name
+                : (emptyUnique ? Loc.T("farm.unique_reserve") : "—");
             _detailsTitle.color = animal != null
                 ? (animal.Def.IsUnique ? UiTheme.Unique : UiTheme.Text)
                 : (emptyUnique ? UiTheme.ReservedText : UiTheme.Muted);
@@ -319,23 +318,25 @@ namespace AnimalArena
 
             if (animal != null && !animal.Def.IsUnique && !Game.Profile.CanSellAnimal(_selected.Value))
             {
-                _detailsPrice.text += "<color=#E05A55><b>   ·   нельзя продать</b></color>";
+                _detailsPrice.text += Loc.T("farm.price_cannot_sell");
             }
 
             if (animal != null && !animal.Def.IsUnique)
             {
                 bool canSell = Game.Profile.CanSellAnimal(_selected.Value);
-                _sellButton.SetCaption(canSell ? "ПРОДАТЬ +" + animal.SellPrice : "НЕЛЬЗЯ ПРОДАТЬ");
+                _sellButton.SetCaption(canSell
+                    ? Loc.F("farm.sell_plus", animal.SellPrice)
+                    : Loc.T("farm.cannot_sell"));
                 _sellButton.SetInteractable(canSell);
             }
             else if (animal != null && animal.Def.IsUnique)
             {
-                _sellButton.SetCaption("НЕ ПРОДАЁТСЯ");
+                _sellButton.SetCaption(Loc.T("farm.not_for_sale"));
                 _sellButton.SetInteractable(false);
             }
             else
             {
-                _sellButton.SetCaption("ПРОДАТЬ");
+                _sellButton.SetCaption(Loc.T("farm.sell"));
                 _sellButton.SetInteractable(false);
             }
 
@@ -348,7 +349,9 @@ namespace AnimalArena
 
                 card.Effect.text = FarmBuildingInfo.EffectText(card.Type, level);
                 card.Level.text = FarmBuildingInfo.ShortLevelText(card.Type, level);
-                card.Button.SetCaption(max ? "МАКС. УРОВЕНЬ" : (level == 0 ? "ПОСТРОИТЬ " : "УЛУЧШИТЬ ") + cost);
+                card.Button.SetCaption(max
+                    ? Loc.T("farm.max_level")
+                    : (level == 0 ? Loc.F("farm.build", cost) : Loc.F("farm.upgrade_cost", cost)));
                 card.Button.SetInteractable(!max && Game.Profile.Gold >= cost);
                 card.Background.color = max
                     ? Color.Lerp(UiTheme.Panel, FarmBuildingInfo.Color(card.Type), 0.16f)
@@ -358,10 +361,7 @@ namespace AnimalArena
 
         string BuildEmptyDetails()
         {
-            return "<color=#8695A8>Выбери животное в инвентаре или в команде.\n\n" +
-                   "Стойло даёт боевые слоты: 1 на старте и +1 за каждый уровень. " +
-                   "Питомник продаёт животных сразу прокачанными, Школа даёт +10…50% опыта, " +
-                   "Ветеринар лечит после боёв.</color>";
+            return Loc.T("farm.empty_details");
         }
 
         string BuildEmptyUniqueHint(int index)
@@ -369,11 +369,7 @@ namespace AnimalArena
             string id = PlayerProfile.UniqueOrder[index];
             var def = AnimalDatabase.Get(id);
             string name = def != null ? def.Name : "?";
-            return "<color=#E05A55><b>" + name + "</b></color>\n" +
-                   "Награда: <color=#F0B429>" + PlayerProfile.UniqueHints[index] + "</color>\n\n" +
-                   "<color=#8695A8>Слот зарезервирован. Обычное животное сюда положить нельзя.\n\n" +
-                   "Уникальное животное нельзя купить или продать. Его можно ставить в команду " +
-                   "и возвращать обратно в этот слот.</color>";
+            return Loc.F("farm.unique_empty", name, PlayerProfile.UniqueHint(index));
         }
     }
 }

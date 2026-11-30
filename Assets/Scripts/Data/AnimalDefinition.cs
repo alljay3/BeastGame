@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace AnimalArena
@@ -5,7 +6,15 @@ namespace AnimalArena
     public class AnimalDefinition
     {
         public string Id;
-        public string Name;
+
+        /// <summary>Русское имя из каталога; геттер отдаёт имя на текущем языке.</summary>
+        [NonSerialized] public string LocalizedName;
+        public string Name
+        {
+            get { return Loc.AnimalName(Id, LocalizedName); }
+            set { LocalizedName = value; }
+        }
+
         public AnimalCategory Category;
         public bool IsUnique;
         /// <summary>Базовые статы на 1 уровне (с учётом множителя уникальности).</summary>
@@ -25,6 +34,9 @@ namespace AnimalArena
             return Mathf.Max(50, Mathf.RoundToInt(price / 10f) * 10);
         }
 
-        public string CategoryLabel { get { return (IsUnique ? "УНИКАЛЬНЫЙ · " : "") + CategoryInfo.Name(Category); } }
+        public string CategoryLabel
+        {
+            get { return (IsUnique ? Loc.T("category.unique_prefix") : "") + CategoryInfo.Name(Category); }
+        }
     }
 }
