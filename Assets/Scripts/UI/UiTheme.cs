@@ -19,9 +19,21 @@ namespace AnimalArena
         public static readonly Color Bad = Hex("#E05A55");
         public static readonly Color Defend = Hex("#3FA7D6");
         public static readonly Color Unique = Hex("#C77DFF");
+
+        // --- Статусы животных (витрина магазина) ---
+        public static readonly Color TierNormal = Hex("#A9B7C8");
+        public static readonly Color TierSilver = Hex("#D9E4F0");
+        public static readonly Color TierGold = Hex("#F0B429");
+        public static readonly Color TierDiamond = Hex("#5BE7F0");
         public static readonly Color HpBar = Hex("#4FBF6A");
         public static readonly Color StaminaBar = Hex(StatStaminaHex);
         public static readonly Color Locked = Hex("#39414F");
+
+        // --- Цвета названий животных по категориям (текст карточек) ---
+        public static readonly Color CategoryTextTank = Hex("#57C96B");   // зелёный
+        public static readonly Color CategoryTextHeavy = Hex("#E05A55");  // красный
+        public static readonly Color CategoryTextSlimy = Hex("#3FA7D6");  // голубой
+        public static readonly Color CategoryTextFast = Hex("#E0A24A");   // леопардовый
 
         // --- Цвета статов (единые для карточек, магазина и боя) ---
         /// <summary>Здоровье (ХП) — красный.</summary>
@@ -57,6 +69,12 @@ namespace AnimalArena
         {
             color.a = alpha;
             return color;
+        }
+
+        /// <summary>Цвет в HTML-формате для rich text Unity.</summary>
+        public static string ToHex(Color color)
+        {
+            return "#" + ColorUtility.ToHtmlStringRGB(color);
         }
     }
 }

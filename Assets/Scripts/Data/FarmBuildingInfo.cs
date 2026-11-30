@@ -64,9 +64,9 @@ namespace AnimalArena
                 case FarmBuilding.School:
                     return new[] { 300, 800, 1800, 3300, 5500 }[nextLevel - 1];
                 case FarmBuilding.Kennel:
-                    return new[] { 400, 1200, 2500, 4000, 6500 }[nextLevel - 1];
+                    return new[] { 300, 700, 1300, 2000, 3000 }[nextLevel - 1];
                 case FarmBuilding.Stable:
-                    return new[] { 150, 400, 900, 2500, 5000 }[nextLevel - 1];
+                    return new[] { 100, 250, 500, 1000, 2000 }[nextLevel - 1];
                 default:
                     return new[] { 250, 700, 1500, 3000, 5000 }[nextLevel - 1];
             }

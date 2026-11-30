@@ -291,7 +291,7 @@ namespace AnimalArena
             _detailsTitle.text = animal != null ? animal.Def.Name
                 : (emptyUnique ? Loc.T("farm.unique_reserve") : "—");
             _detailsTitle.color = animal != null
-                ? (animal.Def.IsUnique ? UiTheme.Unique : UiTheme.Text)
+                ? (animal.Def.IsUnique ? UiTheme.Unique : CategoryInfo.TextColor(animal.Def.Category))
                 : (emptyUnique ? UiTheme.ReservedText : UiTheme.Muted);
 
             if (animal != null)

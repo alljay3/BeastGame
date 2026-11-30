@@ -11,7 +11,11 @@ namespace AnimalArena
         // --- Инвентарь / команда ---
         public const int StorageSlots = 10;
         public const int TeamSlots = 5;
-        public const int StartingGold = 2000;
+        /// <summary>
+        /// Стартовое золото: хватает на Стойло 3–4 и 3 обычных животных.
+        /// Дальше игрок сам решает — расширять отряд или копить на серебряных.
+        /// </summary>
+        public const int StartingGold = 3500;
         /// <summary>
         /// Подтягивание уровня врагов Арены к средней команде (0 = выключено).
         /// Выключено: сложность растёт по таблице уровней Арены, а прокачка в Подполье
@@ -35,11 +39,57 @@ namespace AnimalArena
         /// <summary>Ослабление врагов на первых трёх уровнях Арены (обучающие бои).</summary>
         public const float EarlyArenaEnemyMultiplier = 0.6f;
 
+        // --- Статусы (тиры) животных ---
+        // Один и тот же вид на 1 уровне: обычный → серебряный → золотой → алмазный.
+        // Каждый следующий статус примерно в 1.55 раза сильнее по базовым статам
+        // (это больше двух уровней прокачки) и стоит заметно дороже.
+        public const float TierStatNormal = 1.00f;
+        public const float TierStatSilver = 1.55f;
+        public const float TierStatGold = 2.40f;
+        public const float TierStatDiamond = 3.72f;
+        /// <summary>Уникальные — самые сильные по базовым статам (выше любого алмазного).</summary>
+        public const float TierStatUnique = 5.00f;
+
+        public const int TierPriceNormal = 400;
+        public const int TierPriceSilver = 800;
+        public const int TierPriceGold = 1500;
+        public const int TierPriceDiamond = 2800;
+        /// <summary>Справочная цена уникальных: они не продаются, только награда за Арену.</summary>
+        public const int TierPriceUnique = 5600;
+
+        public static float TierStatMultiplier(AnimalTier tier)
+        {
+            switch (tier)
+            {
+                case AnimalTier.Silver: return TierStatSilver;
+                case AnimalTier.Gold: return TierStatGold;
+                case AnimalTier.Diamond: return TierStatDiamond;
+                case AnimalTier.Unique: return TierStatUnique;
+                default: return TierStatNormal;
+            }
+        }
+
+        public static int TierPrice(AnimalTier tier)
+        {
+            switch (tier)
+            {
+                case AnimalTier.Silver: return TierPriceSilver;
+                case AnimalTier.Gold: return TierPriceGold;
+                case AnimalTier.Diamond: return TierPriceDiamond;
+                case AnimalTier.Unique: return TierPriceUnique;
+                default: return TierPriceNormal;
+            }
+        }
+
         // --- Прокачка ---
-        /// <summary>Каждый уровень умножает ВСЕ базовые статы на это значение (+20%).</summary>
-        public const float StatGrowthPerLevel = 1.20f;
-        /// <summary>Уникальные животные получают этот множитель к базовым статам.</summary>
-        public const float UniqueStatMultiplier = 1.40f;
+        /// <summary>
+        /// Каждый уровень умножает ВСЕ базовые статы на это значение (+12%).
+        /// Рост снижен с +20%: теперь основной прирост силы даёт СТАТУС животного,
+        /// а не прокачка одного и того же обычного зверя до 10 уровня.
+        /// </summary>
+        public const float StatGrowthPerLevel = 1.12f;
+        /// <summary>Уникальные животные получают этот множитель к базовым статам (оставлено для совместимости).</summary>
+        public const float UniqueStatMultiplier = TierStatUnique;
         public const int MaxAnimalLevel = 10;
         public const float BaseXpToLevel = 100f;
         public const float XpToLevelStep = 80f;
@@ -77,13 +127,18 @@ namespace AnimalArena
         public const float LungeDistance = 150f;
         /// <summary>
         /// Общий множитель пауз между событиями боя. Игрок всегда может ускорить
-        /// бой кнопкой ×2/×4; базовый темп держит прохождение 40–60 минут.
+        /// бой кнопкой ×2/×4. Подобран так, чтобы полное прохождение на ×4
+        /// занимало ~40–55 минут (≈2.5 мин на бой на ×1).
         /// </summary>
-        public const float BattlePaceScale = 1.25f;
+        public const float BattlePaceScale = 4.30f;
 
         // --- Лечение / ферма ---
         public const int VetMaxLevel = 5;
-        public const float VetHealPerLevel = 0.15f;
+        /// <summary>
+        /// Ветеринар лечит 20% макс. HP за уровень (100% на 5 ур.). Полное лечение
+        /// между боями серии делает финальные серии из 3–5 боёв честными, а не лотереей.
+        /// </summary>
+        public const float VetHealPerLevel = 0.20f;
         public const int VetBaseCost = 150;
         public const int VetUpgradeCostStep = 100;
     }

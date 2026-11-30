@@ -51,15 +51,16 @@ namespace AnimalArena
             var bg = UiKit.Img(Root, "Shop_" + def.Id, x, y, w, h, UiTheme.Card);
             card.Background = bg;
 
-            Color accent = def.Color;
-            UiKit.Img(bg.transform, "Accent", 0f, 0f, w, 6f, def.IsUnique ? UiTheme.Unique : accent, false);
+            // Цветная полоса показывает статус: обычный → серебряный → золотой → алмазный.
+            UiKit.Img(bg.transform, "Accent", 0f, 0f, w, 6f, TierInfo.Color(def.Tier), false);
 
             UiKit.Portrait(bg.transform, "Art", 16f, 56f, 80f, 80f, def.Id, def.Color);
 
-            UiKit.Label(bg.transform, "Name", def.Name, 106f, 10f, w - 122f, 30f, 22, UiTheme.Text,
+            Color nameColor = def.IsUnique ? UiTheme.Unique : CategoryInfo.TextColor(def.Category);
+            UiKit.Label(bg.transform, "Name", def.Name, 106f, 10f, w - 122f, 30f, 22, nameColor,
                 TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.Label(bg.transform, "Cat", def.CategoryLabel, 106f, 40f, w - 122f, 26f, 21,
-                def.IsUnique ? UiTheme.Unique : UiTheme.Muted, TextAnchor.MiddleLeft);
+                nameColor, TextAnchor.MiddleLeft);
 
             card.Stats = UiKit.Label(bg.transform, "Stats", "", 106f, 66f, w - 122f, 66f, 16, UiTheme.Muted,
                 TextAnchor.UpperLeft);
@@ -109,7 +110,9 @@ namespace AnimalArena
             {
                 var card = _cards[i];
                 ApplyCardColor(card);
-                card.Price.color = Game.Profile.Gold >= card.Def.Price ? UiTheme.Accent : UiTheme.Bad;
+                card.Price.color = Game.Profile.Gold >= card.Def.Price
+                    ? TierInfo.Color(card.Def.Tier)
+                    : UiTheme.Bad;
 
                 var stats = card.Def.BaseStats.Scaled(growth);
                 card.Stats.text =

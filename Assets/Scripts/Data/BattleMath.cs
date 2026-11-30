@@ -53,7 +53,22 @@ namespace AnimalArena
             return info;
         }
 
-        /// <summary>Уникальные гости в составе Арены (уровни 5, 10, 15).</summary>
+        // --- Статусы и Арена ---
+
+        /// <summary>
+        /// Статус, к которому подталкивает текущий прогресс Арены:
+        /// 1–4 — обычные, 5–9 — серебряные, 10–13 — золотые, 14–15 — алмазные.
+        /// Уникальные не продаются: они награда за 13/14/15 уровни.
+        /// </summary>
+        public static AnimalTier TierForArenaLevel(int arenaLevelIndex)
+        {
+            if (arenaLevelIndex < 4) return AnimalTier.Normal;
+            if (arenaLevelIndex < 9) return AnimalTier.Silver;
+            if (arenaLevelIndex < 13) return AnimalTier.Gold;
+            return AnimalTier.Diamond;
+        }
+
+        /// <summary>Уникальные гости/награды: 5 уровень — Тень-Кот, 10 — Черепаха и Мамонт, 15 — Кракен.</summary>
         public static string[] ArenaGuestUniques(int arenaLevelIndex)
         {
             switch (arenaLevelIndex)
@@ -84,19 +99,18 @@ namespace AnimalArena
         /// Первые три уровня Арены — обучающие: слабый предсказуемый состав,
         /// чтобы новичок проходил их с 1–2 попыток, а не ловил случайного танка.
         /// </summary>
-        static readonly string[] EarlyArenaPool = { "frog", "snake" };
+        static readonly string[] EarlyArenaPool = { "frog", "cheetah" };
 
-        /// <summary>Состав Арены: случайные животные + уникальные гости на своих уровнях.</summary>
+        /// <summary>Состав Арены: случайные животные нужного статуса + уникальные гости на своих уровнях.</summary>
         public static List<AnimalInstance> CreateArenaEnemies(int arenaLevelIndex, int count, int tableLevel,
                                                               float teamAverageLevel)
         {
             int level = ArenaEffectiveLevel(tableLevel, teamAverageLevel);
-            float statMultiplier = 1f;
             var levels = ArenaDatabase.Levels;
-            if (arenaLevelIndex >= 0 && arenaLevelIndex < levels.Count)
-            {
-                statMultiplier = levels[arenaLevelIndex].EnemyStatMultiplier;
-            }
+            ArenaLevel levelDef = (arenaLevelIndex >= 0 && arenaLevelIndex < levels.Count)
+                ? levels[arenaLevelIndex] : null;
+
+            float statMultiplier = levelDef != null ? levelDef.EnemyStatMultiplier : 1f;
 
             List<AnimalInstance> list;
             if (arenaLevelIndex >= 0 && arenaLevelIndex <= 2)
@@ -110,50 +124,78 @@ namespace AnimalArena
                     list.Add(AnimalInstance.CreateEnemy(def, level, statMultiplier));
                 }
             }
+            else if (levelDef != null)
+            {
+                list = CreateTieredEnemies(count, level, statMultiplier,
+                    levelDef.EnemyTier, levelDef.NextEnemyTier, levelDef.NextTierShare);
+            }
             else
             {
-                list = CreateRandomEnemies(count, level, statMultiplier);
+                list = CreateTieredEnemies(count, level, statMultiplier, AnimalTier.Normal);
             }
 
             var guests = ArenaGuestUniques(arenaLevelIndex);
             for (int i = 0; i < guests.Length && i < list.Count; i++)
             {
                 var def = AnimalDatabase.Get(guests[i]);
-                if (def != null) list[i] = AnimalInstance.CreateEnemy(def, level, statMultiplier);
+                if (def == null) continue;
+                float guestMultiplier = statMultiplier * (levelDef != null ? levelDef.UniqueGuestMultiplier : 1f);
+                list[i] = AnimalInstance.CreateEnemy(def, level, guestMultiplier);
             }
             return list;
         }
 
-        /// <summary>
-        /// Случайный состав противника из 16 базовых животных (могут повторяться).
-        /// Уникальные не попадают в случайные отряды: они появляются только как гости Арены,
-        /// иначе случайный Тень-Кот на 2 уровне ломает раннюю сложность.
-        /// </summary>
-        public static List<AnimalInstance> CreateRandomEnemies(int count, int level, float statMultiplier = 1f)
+        /// <summary>Случайный отряд из базовых животных заданного статуса (могут повторяться).</summary>
+        public static List<AnimalInstance> CreateTieredEnemies(int count, int level, float statMultiplier,
+                                                               AnimalTier tier, AnimalTier nextTier = AnimalTier.Normal,
+                                                               float nextTierShare = 0f)
         {
-            var pool = AnimalDatabase.Shop;
-            for (int i = pool.Count - 1; i > 0; i--)
+            var basePool = AnimalDatabase.ShopByTier(tier);
+            if (basePool.Count == 0) basePool = AnimalDatabase.Shop;
+
+            List<AnimalDefinition> nextPool = null;
+            if (nextTier != tier && nextTierShare > 0f)
             {
-                int j = Random.Range(0, i + 1);
-                var tmp = pool[i];
-                pool[i] = pool[j];
-                pool[j] = tmp;
+                var candidate = AnimalDatabase.ShopByTier(nextTier);
+                if (candidate.Count > 0) nextPool = candidate;
             }
 
             var result = new List<AnimalInstance>();
             for (int i = 0; i < count; i++)
             {
-                result.Add(AnimalInstance.CreateEnemy(pool[i % pool.Count], level, statMultiplier));
+                var pool = nextPool != null && Random.value < nextTierShare ? nextPool : basePool;
+                result.Add(AnimalInstance.CreateEnemy(pool[Random.Range(0, pool.Count)], level, statMultiplier));
             }
             return result;
         }
 
-        /// <summary>Сложность Подполья считается от размера и среднего уровня команды.</summary>
+        /// <summary>
+        /// Случайный состав противника из 16 базовых животных (могут повторяться).
+        /// Без указания статуса — обычные: так исторические вызовы и автотесты
+        /// получают предсказуемо слабый отряд.
+        /// </summary>
+        public static List<AnimalInstance> CreateRandomEnemies(int count, int level, float statMultiplier = 1f,
+                                                               AnimalTier tier = AnimalTier.Normal)
+        {
+            return CreateTieredEnemies(count, level, statMultiplier, tier);
+        }
+
+        /// <summary>Сложность Подполья считается от размера и среднего уровня команды; статус — от прогресса Арены.</summary>
         public static void GetUndergroundSetup(PlayerProfile profile, int difficulty,
                                                out int count, out int level, out float multiplier, out string name)
         {
+            AnimalTier tier;
+            GetUndergroundSetup(profile, difficulty, out count, out level, out multiplier, out name, out tier);
+        }
+
+        public static void GetUndergroundSetup(PlayerProfile profile, int difficulty,
+                                               out int count, out int level, out float multiplier, out string name,
+                                               out AnimalTier tier)
+        {
             int teamCount = Mathf.Max(1, profile.TeamCount);
             int averageLevel = Mathf.Clamp(Mathf.RoundToInt(profile.TeamAverageLevel), 1, GameConfig.MaxAnimalLevel);
+            // Подполье отстаёт от Арены на 2 уровня: там можно спокойно докачаться.
+            tier = TierForArenaLevel(Mathf.Max(0, profile.ArenaCleared - 2));
 
             switch (difficulty)
             {

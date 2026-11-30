@@ -10,6 +10,19 @@ namespace AnimalArena
         Slimy = 3
     }
 
+    /// <summary>
+    /// Статус животного: чем выше, тем дороже покупка и тем сильнее базовые статы.
+    /// Уникальные не продаются — выдаются за Арену.
+    /// </summary>
+    public enum AnimalTier
+    {
+        Normal = 0,
+        Silver = 1,
+        Gold = 2,
+        Diamond = 3,
+        Unique = 4
+    }
+
     /// <summary>Базовые (хранимые) статы животного.</summary>
     public struct AnimalStats
     {
@@ -53,6 +66,22 @@ namespace AnimalArena
         }
     }
 
+    /// <summary>Цвета статусов для витрины магазина. Подписи статусов игроку не показываются — цена говорит сама.</summary>
+    public static class TierInfo
+    {
+        public static Color Color(AnimalTier tier)
+        {
+            switch (tier)
+            {
+                case AnimalTier.Silver: return UiTheme.TierSilver;
+                case AnimalTier.Gold: return UiTheme.TierGold;
+                case AnimalTier.Diamond: return UiTheme.TierDiamond;
+                case AnimalTier.Unique: return UiTheme.Unique;
+                default: return UiTheme.TierNormal;
+            }
+        }
+    }
+
     /// <summary>Названия и цвета категорий. Числа способностей живут в <see cref="Spells"/>.</summary>
     public static class CategoryInfo
     {
@@ -92,6 +121,18 @@ namespace AnimalArena
         public static Color DarkColor(AnimalCategory c)
         {
             return Color(c) * 0.55f + new Color(0f, 0f, 0f, 0f);
+        }
+
+        /// <summary>Цвет названия животного и подписи вида в карточках.</summary>
+        public static Color TextColor(AnimalCategory c)
+        {
+            switch (c)
+            {
+                case AnimalCategory.Tank: return UiTheme.CategoryTextTank;
+                case AnimalCategory.Fast: return UiTheme.CategoryTextFast;
+                case AnimalCategory.Heavy: return UiTheme.CategoryTextHeavy;
+                default: return UiTheme.CategoryTextSlimy;
+            }
         }
     }
 }

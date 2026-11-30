@@ -181,8 +181,11 @@ namespace AnimalArena
                 // Полоски здоровья и выносливости — сверху, на компактной подложке.
                 const float infoH = 66f;
                 UiKit.Img(rt, "BarsBg", 0f, 0f, TokenW, infoH, new Color(0.04f, 0.05f, 0.07f, 0.72f));
+                Color nameColor = unit.Instance.Def.IsUnique
+                    ? UiTheme.Unique
+                    : CategoryInfo.TextColor(unit.Category);
                 view.Name = UiKit.Label(rt, "Name", unit.Instance.Def.Name, 8f, 2f, TokenW - 72f, 26f, 21,
-                    UiTheme.Text, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    nameColor, TextAnchor.MiddleLeft, FontStyle.Bold);
                 // Длинные имена не переносим на вторую строку — они ужимаются по ширине плашки.
                 view.Name.horizontalOverflow = HorizontalWrapMode.Overflow;
                 UiKit.AllowShrink(view.Name, 14);
@@ -315,9 +318,11 @@ namespace AnimalArena
             panel.gameObject.AddComponent<UiInteractive>(); // клик по карточке не закрывает
 
             UiKit.Img(panel.transform, "AccentBar", 0f, 0f, cardW, 5f, view.CategoryColor, false);
+            Color cardNameColor = view.Unit.Instance.Def.IsUnique
+                ? UiTheme.Unique
+                : CategoryInfo.TextColor(view.Unit.Instance.Def.Category);
             UiKit.Label(panel.transform, "Name", view.Unit.Instance.Def.Name, 20f, 14f, cardW - 150f, 34f, 26,
-                view.Unit.Instance.Def.IsUnique ? UiTheme.Unique : UiTheme.Text,
-                TextAnchor.MiddleLeft, FontStyle.Bold);
+                cardNameColor, TextAnchor.MiddleLeft, FontStyle.Bold);
             UiKit.Label(panel.transform, "Pause", Loc.T("battle.pause"), cardW - 140f, 18f, 120f, 26f, 14,
                 UiTheme.Accent, TextAnchor.MiddleRight, FontStyle.Bold);
 

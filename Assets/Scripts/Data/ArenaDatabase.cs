@@ -22,6 +22,14 @@ namespace AnimalArena
         public List<ArenaBattle> Battles = new List<ArenaBattle>();
         /// <summary>Множитель статов врагов на поздних уровнях (1 = обычные).</summary>
         public float EnemyStatMultiplier = 1f;
+        /// <summary>Основной статус врагов этого уровня.</summary>
+        public AnimalTier EnemyTier = AnimalTier.Normal;
+        /// <summary>Статус «следующей волны»: часть врагов уже выше статусом (плавный переход).</summary>
+        public AnimalTier NextEnemyTier = AnimalTier.Normal;
+        /// <summary>Доля врагов следующего статуса (0…1).</summary>
+        public float NextTierShare;
+        /// <summary>Ослабление уникальных гостей (иначе босс 5-го статуса непроходим).</summary>
+        public float UniqueGuestMultiplier = 0.5f;
 
         public string Summary
         {
@@ -39,7 +47,12 @@ namespace AnimalArena
         }
     }
 
-    /// <summary>10 уровней Арены (раздел 8 GDD). Противоречия сглажены, см. GDD.</summary>
+    /// <summary>
+    /// 15 уровней Арены. Статус врагов идёт на 1–2 уровня позже витрины магазина:
+    /// 1–6 обычные, 7–11 серебряные, 12–14 золотые, 15 алмазные.
+    /// Игрок успевает докупить новый статус и почувствовать преимущество.
+    /// Уникальные боссы — на 5, 10 и 15 уровнях.
+    /// </summary>
     public static class ArenaDatabase
     {
         static List<ArenaLevel> _levels;
@@ -57,46 +70,75 @@ namespace AnimalArena
         {
             _levels = new List<ArenaLevel>();
 
-            // 1–3: разминка. Игрок должен проходить эти уровни с 1–2 попыток.
-            Add(new ArenaBattle(1, 1));
-            Add(new ArenaBattle(2, 1));
-            Add(new ArenaBattle(2, 1), new ArenaBattle(2, 2));
+            // 1–4: обычные. Игрок учится собирать отряд и копить на Стойло.
+            Add(1.00f, 0.00f, new ArenaBattle(1, 1));
+            Add(1.00f, 0.00f, new ArenaBattle(2, 1), new ArenaBattle(2, 1));
+            Add(1.00f, 0.10f, new ArenaBattle(2, 2), new ArenaBattle(2, 2));
+            Add(1.00f, 0.10f, new ArenaBattle(3, 2), new ArenaBattle(2, 2));
 
-            // 4: первая стена. Здесь уже нужен полный отряд и опыт из Подполья.
-            Add(1.00f, new ArenaBattle(3, 2), new ArenaBattle(3, 2), new ArenaBattle(2, 2));
+            // 5–6: враги всё ещё обычные (на 5-м — уникальный босс) — у игрока есть
+            // два уровня, чтобы спокойно докупить серебро к 7-му.
+            Add(1.02f, 0.00f, new ArenaBattle(3, 3), new ArenaBattle(3, 3));
+            Add(1.02f, 0.40f, new ArenaBattle(4, 4), new ArenaBattle(4, 4), new ArenaBattle(4, 4), new ArenaBattle(3, 4));
 
-            // 5: ещё умеренно, но уже 3 боя (на 5, 10 и 15 — уникальные гости).
-            Add(1.00f, new ArenaBattle(4, 3), new ArenaBattle(3, 3), new ArenaBattle(3, 3));
+            // 7–11: серебряные. С 10-го игрок начинает докупать золотых.
+            Add(1.02f, 0.00f, new ArenaBattle(4, 4), new ArenaBattle(4, 5), new ArenaBattle(4, 5), new ArenaBattle(4, 5));
+            Add(1.03f, 0.00f, new ArenaBattle(5, 5), new ArenaBattle(4, 5), new ArenaBattle(4, 5), new ArenaBattle(4, 6));
+            Add(1.03f, 0.00f, new ArenaBattle(5, 6), new ArenaBattle(5, 6), new ArenaBattle(4, 6), new ArenaBattle(4, 6));
+            Add(1.04f, 0.15f, new ArenaBattle(5, 6), new ArenaBattle(5, 7), new ArenaBattle(4, 7), new ArenaBattle(4, 7));
+            Add(1.04f, 0.40f, new ArenaBattle(5, 7), new ArenaBattle(5, 7), new ArenaBattle(5, 8), new ArenaBattle(4, 8));
 
-            // 6–15: сложность растёт ускоряющеся. Серии удлиняются до 4 боёв,
-            // множитель статов врагов — с 1.01 до 1.05, плюс уникальные гости.
-            Add(1.01f, new ArenaBattle(4, 3), new ArenaBattle(4, 4), new ArenaBattle(3, 4));
-            Add(1.02f, new ArenaBattle(4, 4), new ArenaBattle(4, 4), new ArenaBattle(3, 5), new ArenaBattle(3, 5));
-            Add(1.03f, new ArenaBattle(4, 5), new ArenaBattle(4, 5), new ArenaBattle(3, 6), new ArenaBattle(3, 6));
-            Add(1.03f, new ArenaBattle(4, 5), new ArenaBattle(4, 6), new ArenaBattle(4, 6), new ArenaBattle(4, 6));
-            Add(1.04f, new ArenaBattle(4, 6), new ArenaBattle(4, 6), new ArenaBattle(4, 7));
+            // 12–14: золотые. Алмазы появляются последними — к 14–15 уровням.
+            Add(1.05f, 0.00f, new ArenaBattle(5, 8), new ArenaBattle(5, 8), new ArenaBattle(5, 8), new ArenaBattle(5, 9));
+            Add(1.05f, 0.20f, new ArenaBattle(5, 9), new ArenaBattle(5, 9), new ArenaBattle(4, 9), new ArenaBattle(4, 10));
+            Add(1.06f, 0.20f, new ArenaBattle(5, 10), new ArenaBattle(5, 10), new ArenaBattle(4, 10));
 
-            Add(1.04f, new ArenaBattle(4, 7), new ArenaBattle(4, 7), new ArenaBattle(4, 8));
-            Add(1.05f, new ArenaBattle(4, 8), new ArenaBattle(4, 8), new ArenaBattle(4, 9), new ArenaBattle(4, 9));
-            Add(1.05f, new ArenaBattle(4, 9), new ArenaBattle(4, 9), new ArenaBattle(4, 10), new ArenaBattle(4, 10));
-            Add(1.05f, new ArenaBattle(4, 10), new ArenaBattle(4, 10), new ArenaBattle(4, 10), new ArenaBattle(4, 10));
-            Add(1.05f, new ArenaBattle(4, 10), new ArenaBattle(4, 10), new ArenaBattle(4, 10), new ArenaBattle(4, 10));
+            // 15: финал — алмазные + Кракен.
+            Add(1.05f, 0.00f, new ArenaBattle(4, 10), new ArenaBattle(4, 10), new ArenaBattle(3, 10));
         }
 
-        static void Add(params ArenaBattle[] battles)
+        static void Add(float enemyStatMultiplier, float nextTierShare, params ArenaBattle[] battles)
         {
-            Add(1f, battles);
-        }
+            int index = _levels.Count;
+            AnimalTier tier = EnemyTierForLevel(index);
+            AnimalTier next = tier;
+            if (nextTierShare > 0f && tier < AnimalTier.Diamond)
+                next = (AnimalTier)((int)tier + 1);
 
-        static void Add(float enemyStatMultiplier, params ArenaBattle[] battles)
-        {
             var level = new ArenaLevel
             {
-                Index = _levels.Count,
-                EnemyStatMultiplier = enemyStatMultiplier
+                Index = index,
+                EnemyStatMultiplier = enemyStatMultiplier,
+                EnemyTier = tier,
+                NextEnemyTier = next,
+                NextTierShare = nextTierShare,
+                UniqueGuestMultiplier = UniqueGuestMultiplier(index)
             };
             level.Battles.AddRange(battles);
             _levels.Add(level);
+        }
+
+        /// <summary>
+        /// Статус врагов отстаёт от «витрины» на 1–2 уровня: игрок успевает докупить
+        /// новый статус и почувствовать преимущество, прежде чем враги догонят.
+        /// </summary>
+        static AnimalTier EnemyTierForLevel(int index)
+        {
+            if (index < 6) return AnimalTier.Normal;   // 1–6
+            if (index < 11) return AnimalTier.Silver;  // 7–11
+            if (index < 14) return AnimalTier.Gold;    // 12–14
+            return AnimalTier.Diamond;                 // 15
+        }
+
+        static float UniqueGuestMultiplier(int index)
+        {
+            switch (index)
+            {
+                case 4: return 0.22f;  // 5 уровень: Тень-Кот
+                case 9: return 0.35f;  // 10 уровень: Древняя Черепаха + Мамонт
+                case 14: return 0.40f; // 15 уровень: Кракен
+                default: return 0.30f;
+            }
         }
     }
 }

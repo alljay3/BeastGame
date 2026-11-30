@@ -145,6 +145,7 @@ namespace AnimalArena
             }
 
             _name.text = animal.Def.Name;
+            _name.color = animal.Def.IsUnique ? UiTheme.Unique : CategoryInfo.TextColor(animal.Def.Category);
             _info.text = Loc.F("common.level_short", animal.Level);
 
             ApplyFrame();

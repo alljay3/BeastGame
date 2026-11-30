@@ -21,7 +21,11 @@ namespace AnimalArena
             var s = animal.Stats;
             var sb = new StringBuilder();
 
-            sb.Append(animal.Def.CategoryLabel);
+            Color categoryColor = animal.Def.IsUnique
+                ? UiTheme.Unique
+                : CategoryInfo.TextColor(animal.Def.Category);
+            sb.Append("<color=").Append(UiTheme.ToHex(categoryColor)).Append(">")
+              .Append(animal.Def.CategoryLabel).Append("</color>");
             sb.Append("\n<color=#8695A8>")
               .Append(Loc.F("card.level_xp", animal.Level, Mathf.RoundToInt(animal.Xp),
                   Mathf.RoundToInt(animal.XpToNext)))

@@ -16,10 +16,14 @@ namespace AnimalArena
         }
 
         public AnimalCategory Category;
+        /// <summary>Обычный / серебряный / золотой / алмазный / уникальный.</summary>
+        public AnimalTier Tier = AnimalTier.Normal;
         public bool IsUnique;
-        /// <summary>Базовые статы на 1 уровне (с учётом множителя уникальности).</summary>
+        /// <summary>Базовые статы на 1 уровне (с учётом множителя статуса).</summary>
         public AnimalStats BaseStats;
         public int Price;
+
+        public int TierIndex { get { return (int)Tier; } }
 
         public string AttackName { get { return Spells.AttackName(this); } }
         public string DefenseName { get { return Spells.DefenseName(this); } }

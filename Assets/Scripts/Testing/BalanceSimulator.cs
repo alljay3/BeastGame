@@ -15,11 +15,12 @@ namespace AnimalArena
         public class Strategy
         {
             public string Name;
-            public List<string> BuyOrder = new List<string>();
+            /// <summary>Какие категории ставит в отряд (циклически).</summary>
+            public AnimalCategory[] Composition = { AnimalCategory.Tank };
             public int TargetTeamSize = 5;
             public int GrindDifficulty = 1; // 1 = средний
             public int GrindBattles = 2;    // после поражения: 2 боя в Подполье
-            public bool RandomBuyOrder;
+            public bool RandomComposition;
             /// <summary>Игрок выполняет подпольный контракт перед уровнями Арены 4+.</summary>
             public bool UseContracts = true;
         }
@@ -52,6 +53,7 @@ namespace AnimalArena
             public int GoldSpentBuildings;
             public int GoldSpentAnimals;
             public int ContractLevels;
+            public AnimalTier FinalTier;
             public readonly List<BuildingPurchase> Purchases = new List<BuildingPurchase>();
 
             public int TotalBattles { get { return ArenaBattles + UndergroundBattles; } }
@@ -73,6 +75,7 @@ namespace AnimalArena
 
             Debug.Log("=== BALANCE REPORT · Animal Arena ===");
             Debug.Log("Арена: " + ArenaDatabase.Levels.Count + " уровней · сидов на стратегию: " + seeds);
+            LogTierTable();
 
             for (int s = 0; s < strategies.Count; s++)
             {
@@ -104,6 +107,59 @@ namespace AnimalArena
             RunMatchups();
             RunCompositionTournament();
             RunUniqueDuels(200);
+        }
+
+        static string TierName(AnimalTier tier)
+        {
+            switch (tier)
+            {
+                case AnimalTier.Silver: return "СЕРЕБРЯНЫЙ";
+                case AnimalTier.Gold: return "ЗОЛОТОЙ";
+                case AnimalTier.Diamond: return "АЛМАЗНЫЙ";
+                case AnimalTier.Unique: return "УНИКАЛЬНЫЙ";
+                default: return "ОБЫЧНЫЙ";
+            }
+        }
+
+        static void LogTierTable()
+        {
+            string[] labels = { "ОБЫЧНЫЙ", "СЕРЕБРЯНЫЙ", "ЗОЛОТОЙ", "АЛМАЗНЫЙ", "УНИКАЛЬНЫЙ" };
+            var tiers = new[]
+            {
+                AnimalTier.Normal, AnimalTier.Silver, AnimalTier.Gold, AnimalTier.Diamond, AnimalTier.Unique
+            };
+
+            Debug.Log("=== СТАТУСЫ: цена и базовые статы на 1 уровне ===");
+            for (int t = 0; t < tiers.Length; t++)
+            {
+                var list = AnimalDatabase.ShopByTier(tiers[t]);
+                if (list.Count == 0)
+                {
+                    // Уникальные не продаются — показываем их отдельно.
+                    list = new List<AnimalDefinition>();
+                    foreach (var def in AnimalDatabase.All)
+                    {
+                        if (def.Tier == tiers[t]) list.Add(def);
+                    }
+                }
+
+                var sb = new StringBuilder("[TIER " + (t + 1) + " " + labels[t] + "] " +
+                                           (tiers[t] == AnimalTier.Unique
+                                               ? "не продаётся"
+                                               : GameConfig.TierPrice(tiers[t]) + " зол.") + " · ");
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var s = list[i].BaseStats;
+                    if (i > 0) sb.Append(" · ");
+                    sb.Append(list[i].Name).Append(' ')
+                      .Append(Mathf.RoundToInt(s.health)).Append('/')
+                      .Append(Mathf.RoundToInt(s.stamina)).Append('/')
+                      .Append(Mathf.RoundToInt(s.strength)).Append('/')
+                      .Append(Mathf.RoundToInt(s.agility)).Append('/')
+                      .Append(Mathf.RoundToInt(s.aggression));
+                }
+                Debug.Log(sb.ToString());
+            }
         }
 
         // --- Экономика зданий ---
@@ -283,10 +339,11 @@ namespace AnimalArena
                     Random.InitState(30000 + arenaIndex * 97 + c * 13);
                     int attacks = 0, defends = 0, counters = 0, rounds = 0;
                     float stamina = 0f;
+                    AnimalTier tier = ArenaDatabase.Levels[arenaIndex].EnemyTier;
                     for (int i = 0; i < fights; i++)
                     {
-                        var team = BuildCategoryTeam(categories[c], 5, tableLevel);
-                        var enemies = BattleMath.CreateRandomEnemies(5, tableLevel);
+                        var team = BuildCategoryTeam(categories[c], 5, tableLevel, tier);
+                        var enemies = BattleMath.CreateRandomEnemies(5, tableLevel, 1f, tier);
                         var sample = RunAndCollect(new BattleEngine(team, enemies), team);
                         attacks += sample.Attacks;
                         defends += sample.Defends;
@@ -319,6 +376,7 @@ namespace AnimalArena
             Debug.Log("=== МАТЧАПЫ: 5 одинаковых категорий против 5 случайных ===");
             for (int level = 1; level <= 10; level += 9)
             {
+                AnimalTier tier = level == 1 ? AnimalTier.Normal : AnimalTier.Diamond;
                 for (int c = 0; c < categories.Length; c++)
                 {
                     Random.InitState(500 + level * 31 + c);
@@ -326,8 +384,8 @@ namespace AnimalArena
                     int rounds = 0;
                     for (int i = 0; i < fights; i++)
                     {
-                        var team = BuildCategoryTeam(categories[c], 5, level);
-                        var enemies = BattleMath.CreateRandomEnemies(5, level);
+                        var team = BuildCategoryTeam(categories[c], 5, level, tier);
+                        var enemies = BattleMath.CreateRandomEnemies(5, level, 1f, tier);
                         var engine = new BattleEngine(team, enemies);
                         engine.RunToEnd();
                         if (engine.PlayerWon) wins++;
@@ -343,8 +401,8 @@ namespace AnimalArena
                 int mixRounds = 0;
                 for (int i = 0; i < fights; i++)
                 {
-                    var team = BuildMixedTeam(level);
-                    var enemies = BattleMath.CreateRandomEnemies(5, level);
+                    var team = BuildMixedTeam(level, tier);
+                    var enemies = BattleMath.CreateRandomEnemies(5, level, 1f, tier);
                     var engine = new BattleEngine(team, enemies);
                     engine.RunToEnd();
                     if (engine.PlayerWon) mixWins++;
@@ -356,30 +414,36 @@ namespace AnimalArena
             }
         }
 
-        static List<AnimalInstance> BuildCategoryTeam(AnimalCategory category, int count, int level)
+        static readonly AnimalCategory[] MixedCategories =
         {
-            var defs = new List<AnimalDefinition>();
-            foreach (var def in AnimalDatabase.All)
-            {
-                if (!def.IsUnique && def.Category == category) defs.Add(def);
-            }
-            if (defs.Count == 0) defs.Add(AnimalDatabase.Get("turtle"));
+            AnimalCategory.Tank, AnimalCategory.Fast, AnimalCategory.Heavy, AnimalCategory.Slimy, AnimalCategory.Tank
+        };
+
+        static List<AnimalInstance> BuildCategoryTeam(AnimalCategory category, int count, int level, AnimalTier tier)
+        {
+            var def = AnimalDatabase.Get(category, tier);
+            if (def == null) def = AnimalDatabase.Get("turtle");
 
             var team = new List<AnimalInstance>();
             for (int i = 0; i < count; i++)
             {
-                team.Add(AnimalInstance.CreateEnemy(defs[i % defs.Count], level));
+                team.Add(AnimalInstance.CreateEnemy(def, level));
             }
             return team;
         }
 
-        static List<AnimalInstance> BuildMixedTeam(int level)
+        static List<AnimalInstance> BuildMixedTeam(int level, AnimalTier tier)
         {
-            string[] ids = { "turtle", "panther", "rhino", "snake", "bear" };
-            return BuildTeam(ids, level);
+            var team = new List<AnimalInstance>();
+            for (int i = 0; i < MixedCategories.Length; i++)
+            {
+                var def = AnimalDatabase.Get(MixedCategories[i], tier);
+                if (def != null) team.Add(AnimalInstance.CreateEnemy(def, level));
+            }
+            return team;
         }
 
-        static List<AnimalInstance> BuildTeam(string[] ids, int level)
+        static List<AnimalInstance> BuildTeamByIds(string[] ids, int level)
         {
             var team = new List<AnimalInstance>();
             for (int i = 0; i < ids.Length; i++)
@@ -390,23 +454,37 @@ namespace AnimalArena
             return team;
         }
 
+        static List<AnimalInstance> BuildTeam(Composition composition, int level)
+        {
+            if (composition.Ids != null) return BuildTeamByIds(composition.Ids, level);
+            var team = new List<AnimalInstance>();
+            for (int i = 0; i < composition.Categories.Length; i++)
+            {
+                var def = AnimalDatabase.Get(composition.Categories[i], composition.Tier);
+                if (def != null) team.Add(AnimalInstance.CreateEnemy(def, level));
+            }
+            return team;
+        }
+
         class Composition
         {
             public string Name;
             public string[] Ids;
+            public AnimalCategory[] Categories;
+            public AnimalTier Tier = AnimalTier.Diamond;
         }
 
         static List<Composition> BuildCompositions()
         {
             return new List<Composition>
             {
-                new Composition { Name = "Танки", Ids = new[] { "turtle", "armadillo", "porcupine", "beaver", "turtle" } },
-                new Composition { Name = "Быстрые", Ids = new[] { "panther", "puma", "lynx", "cheetah", "panther" } },
-                new Composition { Name = "Тяжёлые", Ids = new[] { "rhino", "elephant", "gorilla", "bear", "rhino" } },
-                new Composition { Name = "Склизкие", Ids = new[] { "snake", "frog", "eel", "salamander", "snake" } },
-                new Composition { Name = "Микс 4 категории", Ids = new[] { "turtle", "panther", "rhino", "snake", "bear" } },
+                new Composition { Name = "Алмазные танки", Categories = new[] { AnimalCategory.Tank } },
+                new Composition { Name = "Алмазные быстрые", Categories = new[] { AnimalCategory.Fast } },
+                new Composition { Name = "Алмазные тяжёлые", Categories = new[] { AnimalCategory.Heavy } },
+                new Composition { Name = "Алмазные склизкие", Categories = new[] { AnimalCategory.Slimy } },
+                new Composition { Name = "Алмазный микс", Categories = MixedCategories },
                 new Composition { Name = "Микс + уникальные", Ids = new[] { "ancient_turtle", "shadow_cat", "mammoth", "kraken", "bear" } },
-                new Composition { Name = "Бюджетный микс", Ids = new[] { "turtle", "panther", "rhino", "frog", "beaver" } }
+                new Composition { Name = "Обычный микс", Categories = MixedCategories, Tier = AnimalTier.Normal }
             };
         }
 
@@ -424,8 +502,8 @@ namespace AnimalArena
                 int rounds = 0;
                 for (int i = 0; i < fights; i++)
                 {
-                    var team = BuildTeam(comps[c].Ids, 10);
-                    var enemies = BattleMath.CreateRandomEnemies(5, 10);
+                    var team = BuildTeam(comps[c], 10);
+                    var enemies = BattleMath.CreateRandomEnemies(5, 10, 1f, AnimalTier.Diamond);
                     var engine = new BattleEngine(team, enemies);
                     engine.RunToEnd();
                     if (engine.PlayerWon) wins++;
@@ -446,8 +524,8 @@ namespace AnimalArena
                     int winsLeft = 0;
                     for (int f = 0; f < duels; f++)
                     {
-                        var left = BuildTeam(comps[a].Ids, 10);
-                        var right = BuildTeam(comps[b].Ids, 10);
+                        var left = BuildTeam(comps[a], 10);
+                        var right = BuildTeam(comps[b], 10);
                         var engine = new BattleEngine(left, right);
                         engine.RunToEnd();
                         if (engine.PlayerWon) winsLeft++;
@@ -490,6 +568,8 @@ namespace AnimalArena
                       " · бой-время " + Minutes(seconds / n, 1f).ToString("0.0") + " мин (×1) / " +
                       Minutes(seconds / n, 4f).ToString("0.0") + " мин (×4)" +
                       " · ср. ур. команды " + (level / n).ToString("0.0"));
+            Debug.Log("[STRATEGY " + strategy.Name + "] финальный статус: " +
+                      TierName(results[0].FinalTier) + " · золото на финал: " + (gold / n).ToString("0"));
 
             Debug.Log("[ECON " + strategy.Name + "] доход " + (earned / n).ToString("0") +
                       " · здания " + (spentBuild / n).ToString("0") +
@@ -589,20 +669,16 @@ namespace AnimalArena
             var profile = new PlayerProfile();
             var result = new Result { Strategy = strategy, Seed = seed };
 
-            bool[] bought = null;
             int guard = 0;
             var levels = ArenaDatabase.Levels;
 
-            // Для «случайной» тактики — свой список животных на каждый прогон.
-            List<string> buyOrder = strategy.BuyOrder;
-            if (strategy.RandomBuyOrder)
+            // Состав тактики фиксируется на прогон (для «случайной» — свой набор категорий).
+            AnimalCategory[] composition = strategy.Composition;
+            if (strategy.RandomComposition)
             {
-                buyOrder = new List<string>();
-                var all = AnimalDatabase.All;
-                for (int i = 0; i < strategy.TargetTeamSize; i++)
-                {
-                    buyOrder.Add(all[Random.Range(0, all.Count)].Id);
-                }
+                composition = new AnimalCategory[Mathf.Max(1, strategy.TargetTeamSize)];
+                for (int i = 0; i < composition.Length; i++)
+                    composition[i] = (AnimalCategory)Random.Range(0, 4);
             }
 
             for (int level = 0; level < levels.Count; level++)
@@ -617,7 +693,7 @@ namespace AnimalArena
                     }
                     attempts++;
 
-                    ShopAndPrepare(profile, strategy, buyOrder, ref bought, result, guard);
+                    ShopAndPrepare(profile, strategy, composition, result, guard);
                     if (profile.TeamAliveCount == 0)
                     {
                         // Страховка от софтлока: победа ценой всей команды — поднимаем отряд.
@@ -647,7 +723,7 @@ namespace AnimalArena
                         }
 
                         // Заработанное в Подполье сразу вкладываем в отряд.
-                        ShopAndPrepare(profile, strategy, buyOrder, ref bought, result, guard);
+                        ShopAndPrepare(profile, strategy, composition, result, guard);
                     }
 
                     var levelDef = levels[level];
@@ -714,6 +790,7 @@ namespace AnimalArena
             result.ClearedLevels = profile.ArenaCleared;
             result.FinalGold = profile.Gold;
             result.AverageTeamLevel = profile.TeamAverageLevel;
+            result.FinalTier = BattleMath.TierForArenaLevel(profile.ArenaCleared);
             result.FinalTeam = DescribeTeam(profile);
             return result;
         }
@@ -729,10 +806,11 @@ namespace AnimalArena
             int enemyLevel;
             float multiplier;
             string name;
+            AnimalTier tier;
             BattleMath.GetUndergroundSetup(profile, strategy.GrindDifficulty,
-                out count, out enemyLevel, out multiplier, out name);
+                out count, out enemyLevel, out multiplier, out name, out tier);
 
-            var enemies = BattleMath.CreateRandomEnemies(count, enemyLevel);
+            var enemies = BattleMath.CreateTieredEnemies(count, enemyLevel, 1f, tier);
             result.Seconds += Fight(profile, participants, enemies, multiplier, false, result);
             guard++;
 
@@ -775,74 +853,129 @@ namespace AnimalArena
 
         // --- Экономика и состав ---
 
-        static void ShopAndPrepare(PlayerProfile profile, Strategy strategy, List<string> buyOrder,
-                                   ref bool[] bought, Result result, int battleIndex)
+        static void ShopAndPrepare(PlayerProfile profile, Strategy strategy, AnimalCategory[] composition,
+                                   Result result, int battleIndex)
         {
-            BuyBuilding(profile, FarmBuilding.Stable, 1, 0, result, battleIndex);
+            // 1. Сначала минимальный отряд, затем постепенно расширяем Стойло.
+            int target = Mathf.Min(strategy.TargetTeamSize, GameConfig.TeamSlots);
+            BuyBuilding(profile, FarmBuilding.Stable, Mathf.Min(3, target), 0, result, battleIndex);
+            BuyTierAnimals(profile, composition, strategy.TargetTeamSize, result);
+            BuyBuilding(profile, FarmBuilding.Stable, Mathf.Min(4, target), 0, result, battleIndex);
+            BuyTierAnimals(profile, composition, strategy.TargetTeamSize, result);
+            BuyBuilding(profile, FarmBuilding.Stable, target, 0, result, battleIndex);
+            BuyTierAnimals(profile, composition, strategy.TargetTeamSize, result);
 
-            if (bought == null || bought.Length != buyOrder.Count)
-            {
-                bought = new bool[buyOrder.Count];
-            }
+            // 2. Питомник определяет уровень, с которым приходят животные нового статуса.
+            BuyBuilding(profile, FarmBuilding.Kennel, FarmBuildingInfo.MaxLevel, 0, result, battleIndex);
+            BuyTierAnimals(profile, composition, strategy.TargetTeamSize, result);
 
-            // Первый боец (без отряда драться нельзя). Берём самого дешёвого
-            // из выбранной тактики, а не всегда одного и того же танка.
-            if (profile.OwnedCount == 0)
-            {
-                var starter = StarterAnimal(buyOrder);
-                if (starter != null && profile.Gold >= starter.Price)
-                {
-                    profile.Gold -= starter.Price;
-                    profile.AddToStorage(AnimalInstance.CreateForPlayer(starter, profile.ShopAnimalLevel));
-                    if (result != null) result.GoldSpentAnimals += starter.Price;
-
-                    // Стартовый зверь — это уже покупка из списка, не покупаем дубль.
-                    for (int i = 0; i < buyOrder.Count; i++)
-                    {
-                        if (buyOrder[i] == starter.Id) { bought[i] = true; break; }
-                    }
-                }
-            }
-
-            // Сначала открываем 2–3 слота и покупаем бойцов: живой отряд важнее
-            // ранних вложений в Питомник/Школу. Это ближе к поведению реального игрока.
-            BuyBuilding(profile, FarmBuilding.Stable,
-                Mathf.Min(3, Mathf.Min(strategy.TargetTeamSize, GameConfig.TeamSlots)),
-                100, result, battleIndex);
-
-            // Покупаем всё из списка, как только хватает золота (порядок = приоритет).
-            // Но не копим животных «в запас»: сначала заполняем открытые слоты,
-            // затем копим на Стойло — иначе отряд навсегда остаётся маленьким.
-            for (int i = 0; i < buyOrder.Count; i++)
-            {
-                if (bought[i]) continue;
-
-                if (profile.TeamCapacity < strategy.TargetTeamSize &&
-                    profile.OwnedCount >= Mathf.Max(1, profile.TeamCapacity))
-                {
-                    break;
-                }
-
-                var def = AnimalDatabase.Get(buyOrder[i]);
-                if (def == null) { bought[i] = true; continue; }
-                if (profile.Gold < def.Price) continue;
-
-                if (!profile.HasStorageSpace && !SellWeakestSpare(profile)) break;
-
-                profile.Gold -= def.Price;
-                profile.AddToStorage(AnimalInstance.CreateForPlayer(def, profile.ShopAnimalLevel));
-                if (result != null) result.GoldSpentAnimals += def.Price;
-                bought[i] = true;
-            }
-
-            BuyBuilding(profile, FarmBuilding.Stable,
-                Mathf.Min(strategy.TargetTeamSize, GameConfig.TeamSlots),
-                100, result, battleIndex);
-            BuyBuilding(profile, FarmBuilding.Kennel, FarmBuildingInfo.MaxLevel, 150, result, battleIndex);
+            // 3. Остальные здания — после отряда.
             BuyBuilding(profile, FarmBuilding.School, FarmBuildingInfo.MaxLevel, 300, result, battleIndex);
             BuyBuilding(profile, FarmBuilding.Vet, FarmBuildingInfo.MaxLevel, 300, result, battleIndex);
 
             AssignBestTeam(profile, strategy.TargetTeamSize);
+        }
+
+        /// <summary>
+        /// Докупает животных текущего статуса (его задаёт прогресс Арены) под состав тактики.
+        /// Новый статус сначала может быть слабее прокачанного старого — отряд всё равно
+        /// ставит его в бой, чтобы он получил опыт, иначе апгрейд никогда не окупится.
+        /// </summary>
+        static void BuyTierAnimals(PlayerProfile profile, AnimalCategory[] composition, int teamSize, Result result)
+        {
+            AnimalTier tier = BattleMath.TierForArenaLevel(profile.ArenaCleared);
+            int limit = Mathf.Min(teamSize, profile.TeamCapacity);
+            if (limit <= 0) return;
+
+            // Устаревших (ниже текущего статуса) продаём, как только они вытеснены из отряда.
+            SellOutdated(profile, tier);
+
+            var wanted = new List<AnimalDefinition>();
+            for (int i = 0; i < limit; i++)
+            {
+                var def = AnimalDatabase.Get(composition[i % composition.Length], tier);
+                if (def != null) wanted.Add(def);
+            }
+
+            var owned = new Dictionary<string, int>();
+            foreach (var animal in profile.AllOwned)
+            {
+                if (animal == null || animal.Def == null) continue;
+                int n;
+                owned.TryGetValue(animal.Def.Id, out n);
+                owned[animal.Def.Id] = n + 1;
+            }
+
+            var claimed = new Dictionary<string, int>();
+            for (int i = 0; i < wanted.Count; i++)
+            {
+                var def = wanted[i];
+                int claim;
+                claimed.TryGetValue(def.Id, out claim);
+                claim++;
+                claimed[def.Id] = claim;
+
+                int have;
+                owned.TryGetValue(def.Id, out have);
+                if (have >= claim) continue;
+                if (profile.Gold < def.Price) continue;
+                if (!EnsureStorageSpace(profile, tier)) break;
+
+                profile.Gold -= def.Price;
+                profile.AddToStorage(AnimalInstance.CreateForPlayer(def, profile.ShopAnimalLevel));
+                if (result != null) result.GoldSpentAnimals += def.Price;
+            }
+        }
+
+        static void SellOutdated(PlayerProfile profile, AnimalTier tier)
+        {
+            for (int i = 0; i < profile.Storage.Length; i++)
+            {
+                var animal = profile.Storage[i];
+                if (animal == null || animal.Def.IsUnique) continue;
+                if (animal.Def.Tier >= tier) continue;
+                profile.SellAnimal(new SlotRef(SlotKind.Storage, i));
+            }
+        }
+
+        static bool EnsureStorageSpace(PlayerProfile profile, AnimalTier tier)
+        {
+            if (profile.HasStorageSpace) return true;
+
+            // Сначала старые статусы, затем любого слабейшего — но не последнего зверя.
+            if (SellWeakest(profile, tier, true)) return true;
+            return SellWeakest(profile, tier, false);
+        }
+
+        static bool SellWeakest(PlayerProfile profile, AnimalTier tier, bool belowTierOnly)
+        {
+            AnimalInstance weakest = null;
+            SlotRef slot = default(SlotRef);
+
+            for (int i = 0; i < profile.Storage.Length; i++)
+            {
+                var animal = profile.Storage[i];
+                if (animal == null || animal.Def.IsUnique) continue;
+                if (belowTierOnly && animal.Def.Tier >= tier) continue;
+                if (weakest == null || IsWeaker(animal, weakest)) { weakest = animal; slot = new SlotRef(SlotKind.Storage, i); }
+            }
+            for (int i = 0; i < profile.Team.Length; i++)
+            {
+                var animal = profile.Team[i];
+                if (animal == null || animal.Def.IsUnique) continue;
+                if (belowTierOnly && animal.Def.Tier >= tier) continue;
+                if (weakest == null || IsWeaker(animal, weakest)) { weakest = animal; slot = new SlotRef(SlotKind.Team, i); }
+            }
+
+            if (weakest == null) return false;
+            if (profile.OwnedCount <= 1) return false;
+            return profile.SellAnimal(slot) > 0;
+        }
+
+        static bool IsWeaker(AnimalInstance a, AnimalInstance b)
+        {
+            if (a.Def.Tier != b.Def.Tier) return a.Def.Tier < b.Def.Tier;
+            return EffectivePower(a) < EffectivePower(b);
         }
 
         static void BuyBuilding(PlayerProfile profile, FarmBuilding building, int maxLevel, int reserve,
@@ -871,62 +1004,9 @@ namespace AnimalArena
             }
         }
 
-        static AnimalDefinition CheapestAnimal()
-        {
-            AnimalDefinition cheapest = null;
-            foreach (var def in AnimalDatabase.All)
-            {
-                if (!def.IsUnique && (cheapest == null || def.Price < cheapest.Price)) cheapest = def;
-            }
-            return cheapest;
-        }
-
-        static AnimalDefinition StarterAnimal(List<string> buyOrder)
-        {
-            AnimalDefinition cheapest = null;
-            for (int i = 0; i < buyOrder.Count; i++)
-            {
-                var def = AnimalDatabase.Get(buyOrder[i]);
-                if (def == null || def.IsUnique) continue;
-                if (cheapest == null || def.Price < cheapest.Price) cheapest = def;
-            }
-            return cheapest != null ? cheapest : CheapestAnimal();
-        }
-
-        static float WeakestOwnedPower(PlayerProfile profile)
-        {
-            float min = float.MaxValue;
-            foreach (var animal in profile.AllOwned)
-            {
-                float power = EffectivePower(animal);
-                if (power < min) min = power;
-            }
-            return min == float.MaxValue ? 0f : min;
-        }
-
         static float EffectivePower(AnimalInstance animal)
         {
             return animal.Stats.Power;
-        }
-
-        static bool SellWeakestSpare(PlayerProfile profile)
-        {
-            AnimalInstance weakest = null;
-            SlotRef slot = default(SlotRef);
-
-            for (int i = 0; i < profile.Storage.Length; i++)
-            {
-                if (profile.Storage[i] == null) continue;
-                if (weakest == null || EffectivePower(profile.Storage[i]) < EffectivePower(weakest))
-                {
-                    weakest = profile.Storage[i];
-                    slot = new SlotRef(SlotKind.Storage, i);
-                }
-            }
-
-            if (weakest == null) return false;
-            profile.SellAnimal(slot);
-            return true;
         }
 
         /// <summary>Ставит в команду лучших по текущей силе (с учётом уровня).</summary>
@@ -937,6 +1017,8 @@ namespace AnimalArena
             {
                 // Живых ставим в отряд первыми, иначе ИИ выставляет мёртвых «сильных».
                 if (a.IsAlive != b.IsAlive) return a.IsAlive ? -1 : 1;
+                // Новый статус важнее текущей прокачки: его нужно водить в бой, чтобы догнать по уровню.
+                if (a.Def.Tier != b.Def.Tier) return b.Def.Tier.CompareTo(a.Def.Tier);
                 return EffectivePower(b).CompareTo(EffectivePower(a));
             });
 
@@ -980,29 +1062,38 @@ namespace AnimalArena
         {
             return new List<Strategy>
             {
-                Make("Танки", 5, "turtle", "armadillo", "porcupine", "beaver", "bear"),
-                Make("Быстрые", 5, "panther", "puma", "lynx", "cheetah", "snake"),
-                Make("Тяжёлые", 5, "rhino", "elephant", "gorilla", "bear", "turtle"),
-                Make("Склизкие", 5, "snake", "frog", "eel", "salamander", "puma"),
-                Make("Микс", 5, "turtle", "panther", "rhino", "snake", "bear"),
-                MakeNoContracts("Микс без контракта", 5, "turtle", "panther", "rhino", "snake", "bear"),
-                Make("Разгон на дешёвых", 5, "beaver", "turtle", "bear", "rhino", "gorilla"),
-                Make("Бюджет", 5, "beaver", "panther", "rhino", "frog", "turtle"),
-                MakeNoContracts("Соло (1 зверь)", 1),
+                Make("Танки", 5, false, AnimalCategory.Tank),
+                Make("Быстрые", 5, false, AnimalCategory.Fast),
+                Make("Тяжёлые", 5, false, AnimalCategory.Heavy),
+                Make("Склизкие", 5, false, AnimalCategory.Slimy),
+                Make("Микс", 5, false, AnimalCategory.Tank, AnimalCategory.Fast,
+                    AnimalCategory.Heavy, AnimalCategory.Slimy),
+                MakeNoContracts("Микс без контракта", 5, AnimalCategory.Tank, AnimalCategory.Fast,
+                    AnimalCategory.Heavy, AnimalCategory.Slimy),
+                Make("Разгон на дешёвых", 5, false, AnimalCategory.Tank, AnimalCategory.Heavy,
+                    AnimalCategory.Tank, AnimalCategory.Slimy, AnimalCategory.Fast),
+                Make("Бюджет", 5, false, AnimalCategory.Slimy, AnimalCategory.Tank,
+                    AnimalCategory.Slimy, AnimalCategory.Tank, AnimalCategory.Fast),
+                MakeNoContracts("Соло (1 зверь)", 1, AnimalCategory.Tank),
                 MakeRandom("Случайные", 5)
             };
         }
 
-        static Strategy Make(string name, int teamSize, params string[] ids)
+        static Strategy Make(string name, int teamSize, bool noContracts, params AnimalCategory[] composition)
         {
-            var strategy = new Strategy { Name = name, TargetTeamSize = teamSize };
-            strategy.BuyOrder.AddRange(ids);
+            var strategy = new Strategy
+            {
+                Name = name,
+                TargetTeamSize = teamSize,
+                Composition = composition,
+                UseContracts = !noContracts
+            };
             return strategy;
         }
 
-        static Strategy MakeNoContracts(string name, int teamSize, params string[] ids)
+        static Strategy MakeNoContracts(string name, int teamSize, params AnimalCategory[] composition)
         {
-            var strategy = Make(name, teamSize, ids);
+            var strategy = Make(name, teamSize, true, composition);
             strategy.UseContracts = false;
             return strategy;
         }
@@ -1013,7 +1104,7 @@ namespace AnimalArena
             {
                 Name = name,
                 TargetTeamSize = teamSize,
-                RandomBuyOrder = true,
+                RandomComposition = true,
                 UseContracts = false
             };
         }

@@ -339,7 +339,7 @@ namespace AnimalArena
             { "underground.title", "ПОДПОЛЬНЫЕ БОИ" },
             { "underground.sub", "Один бой без серии. Противник собирается случайно из 16 базовых животных." },
             { "underground.rewards_title", "НАГРАДЫ" },
-            { "underground.rewards_text", "Опыт = {0} × сумма уровней противников × множитель сложности (0.8 / 1.0 / 1.3).\nЗолото = 50% полученного опыта. Опыт делится между всеми животными команды.\nПосле победы срабатывает ветеринарная станция (если построена)." },
+            { "underground.rewards_text", "Опыт = {0} × сумма уровней противников × множитель сложности (0.8 / 1.0 / 1.3).\nЗолото = 50% полученного опыта. Опыт делится между всеми животными команды." },
             { "underground.diff_easy", "ПРОСТОЙ" },
             { "underground.diff_normal", "СРЕДНИЙ" },
             { "underground.diff_hard", "СИЛЬНЫЙ" },
@@ -469,8 +469,8 @@ namespace AnimalArena
             { "card.dodge", "Уворот" },
             { "card.attack", "Атака" },
             { "card.defense", "Защита" },
-            { "card.stamina_cost", "Выносливость за атаку: {0}% запаса. В защите выносливость не тратится, а восстанавливается." },
-            { "card.unique_price", "<color=#C77DFF>Уникальное животное: нельзя купить или продать.\nВыдаётся за прохождение Арены и живёт в своём слоте.</color>" },
+            { "card.stamina_cost", "Выносливость за атаку: {0}% запаса." },
+            { "card.unique_price", "<color=#C77DFF>Выдаётся за прохождение Арены.</color>" },
             { "card.price", "Цена: <color=#F0B429>{0}</color>   ·   продажа: <color=#E05A55>{1}</color>" },
 
             // --- Категории ---
@@ -662,7 +662,7 @@ namespace AnimalArena
             { "underground.title", "UNDERGROUND FIGHTS" },
             { "underground.sub", "One battle, no series. The enemy is assembled randomly from 16 base animals." },
             { "underground.rewards_title", "REWARDS" },
-            { "underground.rewards_text", "XP = {0} × sum of enemy levels × difficulty multiplier (0.8 / 1.0 / 1.3).\nGold = 50% of XP earned. XP is split between all team animals.\nAfter a victory the Vet station activates (if built)." },
+            { "underground.rewards_text", "XP = {0} × sum of enemy levels × difficulty multiplier (0.8 / 1.0 / 1.3).\nGold = 50% of XP earned. XP is split between all team animals." },
             { "underground.diff_easy", "EASY" },
             { "underground.diff_normal", "NORMAL" },
             { "underground.diff_hard", "HARD" },
@@ -792,8 +792,8 @@ namespace AnimalArena
             { "card.dodge", "Dodge" },
             { "card.attack", "Attack" },
             { "card.defense", "Defense" },
-            { "card.stamina_cost", "Stamina per attack: {0}% of max. Defending does not spend stamina — it restores it." },
-            { "card.unique_price", "<color=#C77DFF>Unique animal: cannot be bought or sold.\nGranted for clearing the Arena and lives in its own slot.</color>" },
+            { "card.stamina_cost", "Stamina per attack: {0}% of max." },
+            { "card.unique_price", "<color=#C77DFF>Granted for clearing the Arena.</color>" },
             { "card.price", "Price: <color=#F0B429>{0}</color>   ·   sell: <color=#E05A55>{1}</color>" },
 
             // --- Categories ---

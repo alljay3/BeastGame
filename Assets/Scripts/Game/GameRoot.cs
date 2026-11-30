@@ -409,9 +409,9 @@ namespace AnimalArena
 
         // --- Бой ---
 
-        public List<AnimalInstance> CreateRandomEnemies(int count, int level)
+        public List<AnimalInstance> CreateRandomEnemies(int count, int level, AnimalTier tier)
         {
-            return BattleMath.CreateRandomEnemies(count, level);
+            return BattleMath.CreateRandomEnemies(count, level, 1f, tier);
         }
 
         public void BeginBattle(string title, List<AnimalInstance> enemies, float xpMultiplier,
@@ -611,7 +611,8 @@ namespace AnimalArena
             int level;
             float multiplier;
             string name;
-            GetUndergroundSetup(difficulty, out count, out level, out multiplier, out name);
+            AnimalTier tier;
+            BattleMath.GetUndergroundSetup(Profile, difficulty, out count, out level, out multiplier, out name, out tier);
 
             if (Profile.TeamCount == 0)
             {
@@ -623,7 +624,7 @@ namespace AnimalArena
             // Каждый подпольный бой — отдельный бой, начинается с полного здоровья.
             Profile.RestoreTeamFully();
 
-            var enemies = CreateRandomEnemies(count, level);
+            var enemies = CreateRandomEnemies(count, level, tier);
             string title = Loc.F("underground.battle_title", name, count, Profile.TeamAliveCount);
 
             BeginBattle(title, enemies, multiplier, delegate(bool won, RewardInfo info)
