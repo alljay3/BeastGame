@@ -136,10 +136,39 @@
         function ReloadGame(reason) {
             if (isReloading) return;
             isReloading = true;
-            try { LogStyledMessage('Перезапуск игры: ' + reason); } catch (e) { }
+            try {
+                LogStyledMessage('Перезапуск игры: ' + reason);
+                sessionStorage.setItem('yg_reload_reason', reason);
+            } catch (e) { }
             setTimeout(function () {
                 window.location.reload();
             }, 50);
+        }
+
+        // Причина прошлого перезапуска — в консоль, чтобы было видно, что именно сработало.
+        try {
+            const lastReloadReason = sessionStorage.getItem('yg_reload_reason');
+            if (lastReloadReason) {
+                sessionStorage.removeItem('yg_reload_reason');
+                LogStyledMessage('Прошлый перезапуск игры: ' + lastReloadReason);
+            }
+        } catch (e) { }
+
+        function IsWebGLContextLost() {
+            try {
+                const gl = canvas.getContext('webgl2') || canvas.getContext('webgl') ||
+                    canvas.getContext('experimental-webgl');
+                return !gl || gl.isContextLost();
+            } catch (e) {
+                return true;
+            }
+        }
+
+        // После возврата даём странице/Unity время прийти в себя и только потом проверяем.
+        function CheckWebGLAfterReturn(reason) {
+            setTimeout(function () {
+                if (IsWebGLContextLost()) ReloadGame(reason);
+            }, 500);
         }
 
         canvas.addEventListener('webglcontextlost', function (event) {
@@ -148,25 +177,20 @@
             ReloadGame('webglcontextlost');
         }, false);
 
-        // Возврат из bfcache (кнопка «назад» / переключение приложений) — страница
-        // оживает со старым, уже мёртвым WebGL-контекстом.
+        // Возврат из bfcache (кнопка «назад» / переключение приложений).
+        // Не перезагружаем сразу: сначала проверяем, действительно ли контекст потерян.
         window.addEventListener('pageshow', function (event) {
-            if (event.persisted) ReloadGame('pageshow.persisted');
+            if (event.persisted) CheckWebGLAfterReturn('контекст потерян после bfcache');
         });
 
-        document.addEventListener('visibilitychange', function () {
-            if (document.hidden) return;
-            // После возврата проверяем, жив ли контекст, и перезапускаем игру, если нет.
-            setTimeout(function () {
-                try {
-                    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl') ||
-                        canvas.getContext('experimental-webgl');
-                    if (!gl || gl.isContextLost()) ReloadGame('контекст потерян после возврата');
-                } catch (e) {
-                    ReloadGame('ошибка проверки контекста');
-                }
-            }, 400);
-        });
+        // Проверка контекста после возврата нужна мобильным браузерам.
+        // На десктопе она давала ложные перезапуски при открытии меню Яндекс Игр.
+        if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+            document.addEventListener('visibilitychange', function () {
+                if (document.hidden) return;
+                CheckWebGLAfterReturn('контекст потерян после возврата');
+            });
+        }
 
         const oRequestPointerLock = Element.prototype.requestPointerLock;
         Element.prototype.requestPointerLock = async function hkRequestPointerLock(...args) {

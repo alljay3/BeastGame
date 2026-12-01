@@ -41,21 +41,77 @@ namespace AnimalArena
 
         /// <summary>
         /// Язык контролируется Yandex SDK: ручное переключение запрещено.
-        /// В редакторе и на не-WebGL платформах SDK не считается «средой Яндекса»,
-        /// поэтому язык можно менять вручную (N).
+        /// В редакторе, на не-WebGL платформах и на локальном хосте SDK не считается
+        /// «средой Яндекса», поэтому язык можно менять вручную (N).
         /// </summary>
         public static bool SdkControlsLanguage
         {
             get
             {
                 if (!YG2.isSDKEnabled) return false;
-                return !Application.isEditor &&
-                       Application.platform == RuntimePlatform.WebGLPlayer;
+                if (Application.isEditor) return false;
+                if (Application.platform != RuntimePlatform.WebGLPlayer) return false;
+
+                // В собранном билде плагин включает SDK и на локальном хосте
+                // (шаблон пропускает Yandex SDK, но YGSendMessage.Start всё равно
+                // вызывает StartInit). Для проверки билда язык должен слушаться N.
+                return !IsLocalTestHost;
+            }
+        }
+
+        /// <summary>
+        /// Билд открыт локально или в локальной сети (localhost, 127.0.0.1,
+        /// 192.168.x.x и т. п.) — это тестовый запуск, а не площадка Яндекс Игр.
+        /// </summary>
+        static bool IsLocalTestHost
+        {
+            get
+            {
+                if (Application.isEditor) return false;
+
+                string url = Application.absoluteURL;
+                if (string.IsNullOrEmpty(url)) return false;
+
+                Uri uri;
+                if (!Uri.TryCreate(url, UriKind.Absolute, out uri)) return false;
+                if (uri.Scheme == Uri.UriSchemeFile) return true;
+
+                string host = uri.Host.ToLowerInvariant();
+                if (host == "localhost" || host == "127.0.0.1" || host == "0.0.0.0" ||
+                    host == "::1" || host == "[::1]")
+                {
+                    return true;
+                }
+
+                if (host.EndsWith(".local")) return true;
+                if (host.StartsWith("192.168.") || host.StartsWith("10.")) return true;
+
+                if (host.StartsWith("172."))
+                {
+                    string[] parts = host.Split('.');
+                    int second;
+                    if (parts.Length == 4 && int.TryParse(parts[1], out second) &&
+                        second >= 16 && second <= 31)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
             }
         }
 
         /// <summary>Язык можно менять вручную (N) только вне среды Yandex.</summary>
         public static bool CanToggleManually { get { return !SdkControlsLanguage; } }
+
+        /// <summary>
+        /// Собранный билд открыт локально (localhost, 127.0.0.1, локальная сеть) —
+        /// это режим проверки, а не площадка Яндекс Игр.
+        /// </summary>
+        public static bool IsLocalTestBuild
+        {
+            get { return !Application.isEditor && IsLocalTestHost; }
+        }
 
         /// <summary>Инициализация языка из SDK. Вызывается до построения UI.</summary>
         public static void Initialize()

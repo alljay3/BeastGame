@@ -124,7 +124,8 @@ namespace AnimalArena
                     Mathf.RoundToInt(stats.agility) + "</color>\n" +
                     "<color=" + UiTheme.StatStaminaHex + ">" + Loc.T("shop.stat_stamina") + " " +
                     Mathf.RoundToInt(stats.stamina) + "</color>" +
-                    "   " + Loc.T("shop.stat_aggression") + " " + Mathf.RoundToInt(stats.aggression);
+                    "   <color=" + UiTheme.StatAggressionHex + ">" + Loc.T("shop.stat_aggression") + " " +
+                    Mathf.RoundToInt(stats.aggression) + "</color>";
             }
         }
     }

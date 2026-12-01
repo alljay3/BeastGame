@@ -62,7 +62,11 @@ namespace AnimalArena
         void OnLanguageChanged()
         {
             if (Canvas == null) return;
+            bool tutorialActive = Tutorial.Active;
             RebuildUi();
+            // Перестройка UI всегда открывает город — обучение начинаем заново с первого шага,
+            // иначе подсказки указывали бы на элементы, которых уже нет.
+            if (tutorialActive) Tutorial.Restart();
             Toast(Loc.F("toast.language", Loc.LanguageName));
         }
 
@@ -76,18 +80,19 @@ namespace AnimalArena
         {
             Ads.Initialize();
 
-            // Пока обучение не пройдено, прогресс обнуляется и обучение идёт с начала.
+            // Пока обучение не пройдено, прогресс в памяти обнуляется и обучение идёт с начала.
+            // Но сохранение всё равно читаем: факт прохождения обучения хранится в нём
+            // и может прийти из облака с другого устройства.
             bool tutorialPending = !Tutorial.IsCompleted;
             if (tutorialPending) Profile.ResetProgress();
 
-            SaveManager.Initialize(Profile, !tutorialPending);
+            SaveManager.Initialize(Profile, true);
+            tutorialPending = tutorialPending && !Tutorial.IsCompleted;
+
             BuildCanvas();
             BuildScreens();
             ShowScreen(_city);
             Tutorial.Begin(this, tutorialPending);
-
-            string loadMessage = SaveManager.TakeLastLoadMessage();
-            if (!string.IsNullOrEmpty(loadMessage)) Toast(loadMessage);
 
             Sfx.Instance.StartMusic();
         }
@@ -122,8 +127,11 @@ namespace AnimalArena
 
             // Вне Yandex SDK язык можно переключать клавишей N.
             // В бою и при открытом попапе не трогаем UI, чтобы не потерять прогресс боя.
-            if (Loc.CanToggleManually && _current != _battle && _popup == null &&
-                keyboard.nKey.wasPressedThisFrame)
+            // Во время обучения N разрешена только в локальном тестовом билде
+            // (обучение в этом случае перезапускается с первого шага).
+            bool canSwitchLanguage = Loc.CanToggleManually && _current != _battle && _popup == null &&
+                                     (!Tutorial.Active || Loc.IsLocalTestBuild);
+            if (canSwitchLanguage && keyboard.nKey.wasPressedThisFrame)
             {
                 Loc.ToggleLanguage();
             }
@@ -195,9 +203,6 @@ namespace AnimalArena
             BuildScreens();
             Tutorial.Rebind(this);
             ShowScreen(_city);
-
-            string loadMessage = SaveManager.TakeLastLoadMessage();
-            if (!string.IsNullOrEmpty(loadMessage)) Toast(loadMessage);
         }
 
         // --- Смена языка для проверки в Play Mode (только без Yandex SDK) ---

@@ -99,6 +99,8 @@ namespace AnimalArena
             hit.Click = view.Click;
             hit.HoverEnter = delegate { bg.color = Color.Lerp(baseColor, UiTheme.Accent, 0.35f); };
             hit.HoverExit = delegate { bg.color = baseColor; };
+            // Звук не блокируется обучением: выключить его можно на первом же шаге.
+            Tutorial.Mark(hit, Tutorial.SoundId);
         }
 
         void AddSpot(string title, float x, float y, float w, float h, Action onClick, string tutorialId)

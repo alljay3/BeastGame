@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using YG;
 
 namespace AnimalArena
 {
@@ -22,6 +23,16 @@ namespace AnimalArena
         const float SfxVolume = 0.8f;
         const float ClickVolume = 0.65f;
         const string SoundPrefKey = "AnimalArena.SoundEnabled";
+
+        // Если источник перестал играть не сам (браузер остановил звук при
+        // сворачивании вкладки, показал рекламу или заблокировал автозапуск),
+        // продолжаем тот же трек. Повторные попытки — не чаще этого интервала.
+        const float ResumeRetrySeconds = 0.35f;
+
+        // Трек считается доигравшим, если он был в самом конце. Только в этом
+        // случае можно включать следующий — иначе музыка «менялась» бы после
+        // рекламы и любого клика по странице Яндекс Игр.
+        const float TrackEndTolerance = 0.1f;
 
         static Sfx _instance;
         static bool? _soundEnabled;
@@ -55,14 +66,22 @@ namespace AnimalArena
         string[] _musicTracks = new string[0];
         int _lastMusicIndex = -1;
 
+        // Последняя известная позиция текущего трека. Браузер в WebGL может
+        // полностью остановить источник (а не поставить на паузу), поэтому
+        // позицию храним сами и возобновляем с неё.
+        float _lastMusicTime;
+        // Музыка поставлена на паузу нами (а не доиграла до конца).
+        bool _musicPaused;
+        // Трек доиграл до конца — только тогда включаем следующий.
+        bool _trackEnded;
+        float _nextResumeAttempt;
+
         bool _started;
         bool _userInteracted;
-        bool _musicSuspended;
         bool _focusSuspended;
         bool _appSuspended;
         bool _adSuspended;
-        bool _resumeMusicAfterSuspend;
-        float _resumeMusicTime;
+        bool _sdkSuspended;
 
         void Awake()
         {
@@ -98,6 +117,10 @@ namespace AnimalArena
             _error = LoadSfx("DM-CGS-31");
 
             LoadMusicManifest();
+
+            // Плагин ставит игру на паузу на время рекламы и сам гасит звук
+            // через AudioListener.pause. Событие позволяет узнать об этом сразу.
+            YG2.onPauseGame += OnSdkPause;
         }
 
         void Start()
@@ -108,13 +131,54 @@ namespace AnimalArena
 
         void Update()
         {
-            if (!_started || _musicSuspended || _music == null) return;
-            if (_music.clip == null) StartMusic();
-            else if (!_music.isPlaying) PlayNextMusic();
+            if (_music == null) return;
+
+            // Пауза/возобновление считаются по фактическому состоянию каждый кадр:
+            // событий фокуса может не быть (браузер сам останавливает звук), а
+            // AudioListener.pause меняет плагин рекламы.
+            bool suspended = IsMusicSuspended;
+            if (suspended != _musicPaused)
+            {
+                if (suspended) SuspendMusic();
+                else RestoreMusic();
+            }
+
+            if (!_started || _musicPaused) return;
+
+            if (_music.clip == null)
+            {
+                StartMusic();
+                return;
+            }
+
+            if (_music.isPlaying)
+            {
+                // Пока источник играет, запоминаем позицию и заранее отмечаем
+                // естественное окончание: это единственный случай, когда можно
+                // включить другой трек.
+                _lastMusicTime = _music.time;
+                _trackEnded = _music.clip.length > 0f &&
+                              _music.time >= _music.clip.length - TrackEndTolerance;
+                return;
+            }
+
+            // Трек доиграл до конца — включаем следующий.
+            if (_trackEnded)
+            {
+                _trackEnded = false;
+                PlayNextMusic();
+                return;
+            }
+
+            // Источник остановился не сам (реклама, потеря фокуса, блокировка
+            // автозапуска) — продолжаем тот же трек с того же места.
+            if (Time.unscaledTime < _nextResumeAttempt) return;
+            ResumeMusic(_lastMusicTime);
         }
 
         void OnDestroy()
         {
+            YG2.onPauseGame -= OnSdkPause;
             if (_instance == this) _instance = null;
         }
 
@@ -186,7 +250,6 @@ namespace AnimalArena
 
         void StartMusicIfPossible()
         {
-            if (_musicSuspended) return;
             StartMusic();
         }
 
@@ -194,15 +257,17 @@ namespace AnimalArena
         {
             // В WebGL браузер не даёт запускать звук до первого действия пользователя.
             if (Application.platform == RuntimePlatform.WebGLPlayer && !_userInteracted) return;
-            if (_musicSuspended) return;
+            if (IsMusicSuspended) return;
             if (_music == null || _musicTracks.Length == 0) return;
             if (_music.isPlaying) return;
-            if (_music.clip != null && _music.time > 0f &&
-                _music.time < _music.clip.length - 0.05f)
+
+            // Уже звучавший трек возобновляем с того же места, а не меняем на другой.
+            if (_music.clip != null)
             {
-                _music.UnPause();
+                ResumeMusic(_lastMusicTime);
                 return;
             }
+
             PlayNextMusic();
         }
 
@@ -234,8 +299,47 @@ namespace AnimalArena
             _music.volume = MusicVolume;
             _music.Play();
             _lastMusicIndex = index;
+            _lastMusicTime = 0f;
+            _trackEnded = false;
+            // В WebGL isPlaying может стать true не в тот же кадр. Без паузы
+            // Update успел бы «возобновить» трек и сбить его начало.
+            _nextResumeAttempt = Time.unscaledTime + ResumeRetrySeconds;
 
             if (previous != null && previous != clip) Resources.UnloadAsset(previous);
+        }
+
+        /// <summary>
+        /// Продолжает текущий трек с указанной позиции. Если трек уже доиграл,
+        /// он начнётся заново — главное, что музыка не меняется на другую.
+        /// </summary>
+        void ResumeMusic(float time)
+        {
+            if (_music == null || _music.isPlaying) return;
+
+            if (_music.clip == null)
+            {
+                if (_lastMusicIndex < 0)
+                {
+                    PlayNextMusic();
+                    return;
+                }
+                _music.clip = LoadMusicClip(_lastMusicIndex);
+            }
+            if (_music.clip == null)
+            {
+                PlayNextMusic();
+                return;
+            }
+
+            float maxTime = Mathf.Max(0f, _music.clip.length - 0.05f);
+            if (time < 0f || time >= maxTime) time = 0f;
+
+            _music.time = Mathf.Clamp(time, 0f, maxTime);
+            _music.UnPause();
+            if (!_music.isPlaying) _music.Play();
+
+            _lastMusicTime = time;
+            _nextResumeAttempt = Time.unscaledTime + ResumeRetrySeconds;
         }
 
         int PickNextMusicIndex()
@@ -286,18 +390,35 @@ namespace AnimalArena
             _musicTracks = tracks.ToArray();
         }
 
-        // --- Пауза музыки при сворачивании/потере фокуса окна ---
+        // --- Пауза музыки при рекламе, сворачивании и потере фокуса ---
+
+        /// <summary>
+        /// Музыка должна стоять на паузе: реклама, пауза SDK, свёрнутое окно,
+        /// потеря фокуса или глобальная пауза звука (AudioListener.pause).
+        /// </summary>
+        bool IsMusicSuspended
+        {
+            get
+            {
+                return _adSuspended || _sdkSuspended || _appSuspended || _focusSuspended ||
+                       AudioListener.pause;
+            }
+        }
 
         void OnApplicationFocus(bool hasFocus)
         {
             _focusSuspended = !hasFocus;
-            UpdateMusicSuspension();
         }
 
         void OnApplicationPause(bool paused)
         {
             _appSuspended = paused;
-            UpdateMusicSuspension();
+        }
+
+        /// <summary>Плагин поставил игру на паузу (реклама) или снял её.</summary>
+        void OnSdkPause(bool paused)
+        {
+            _sdkSuspended = paused;
         }
 
         /// <summary>Пауза музыки на время рекламы (независимо от фокуса окна).</summary>
@@ -305,34 +426,29 @@ namespace AnimalArena
         {
             var sfx = Instance;
             sfx._adSuspended = paused;
-            sfx.UpdateMusicSuspension();
         }
 
-        void UpdateMusicSuspension()
+        void SuspendMusic()
         {
-            bool suspended = _focusSuspended || _appSuspended || _adSuspended;
-            if (suspended == _musicSuspended) return;
-            _musicSuspended = suspended;
+            if (_music == null) return;
 
-            if (suspended)
+            _musicPaused = true;
+
+            if (_music.isPlaying)
             {
-                _resumeMusicAfterSuspend = _music != null && _music.isPlaying;
-                if (_resumeMusicAfterSuspend)
-                {
-                    _resumeMusicTime = _music.time;
-                    _music.Pause();
-                }
-                return;
+                _lastMusicTime = _music.time;
+                _music.Pause();
             }
+        }
 
-            if (!_resumeMusicAfterSuspend) return;
-            _resumeMusicAfterSuspend = false;
+        void RestoreMusic()
+        {
+            if (_music == null) return;
 
-            if (_music == null || _music.clip == null) return;
+            _musicPaused = false;
 
-            float maxTime = Mathf.Max(0f, _music.clip.length - 0.02f);
-            _music.time = Mathf.Clamp(_resumeMusicTime, 0f, maxTime);
-            _music.UnPause();
+            if (_music.isPlaying || _music.clip == null) return;
+            ResumeMusic(_lastMusicTime);
         }
 
         // --- Клип нажатия из сырого WAV ---

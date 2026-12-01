@@ -45,12 +45,15 @@ namespace AnimalArena
               .Append("   <color=").Append(UiTheme.StatAgilityHex).Append(">")
               .Append(Loc.T("card.agility")).Append(": ")
               .Append(Mathf.RoundToInt(s.agility)).Append("</color>\n");
-            sb.Append(Loc.T("card.aggression")).Append(": ").Append(Mathf.RoundToInt(s.aggression)).Append("\n");
+            sb.Append("<color=").Append(UiTheme.StatAggressionHex).Append(">")
+              .Append(Loc.T("card.aggression")).Append(": ")
+              .Append(Mathf.RoundToInt(s.aggression)).Append("</color>\n");
             sb.Append("<color=").Append(UiTheme.StatAgilityHex).Append(">")
               .Append(Loc.T("card.hit")).Append(": ")
               .Append(Mathf.RoundToInt(s.HitChance)).Append("%</color>   ")
+              .Append("<color=").Append(UiTheme.StatAgilityHex).Append(">")
               .Append(Loc.T("card.dodge")).Append(": ")
-              .Append(Mathf.RoundToInt(s.DodgeChance)).Append("%");
+              .Append(Mathf.RoundToInt(s.DodgeChance)).Append("%</color>");
 
             return sb.ToString();
         }

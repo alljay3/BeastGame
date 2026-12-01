@@ -68,6 +68,9 @@ namespace AnimalArena
         public const string PrefsKey = "AnimalArena.Tutorial.Completed.v1";
         public const string PopupOkId = "popup.ok";
 
+        /// <summary>Кнопка звука: её можно нажимать на любом шаге обучения.</summary>
+        public const string SoundId = "ui.sound";
+
         // id элементов, на которые можно нажимать/указывать
         const string CityFarm = "city.farm";
         const string CityShop = "city.shop";
@@ -170,6 +173,11 @@ namespace AnimalArena
             get { return PlayerPrefs.GetInt(PrefsKey, 0) == 1; }
         }
 
+        // Кончик указательного пальца в спрайте tap.png (нормализованные координаты
+        // от левого нижнего угла видимой области спрайта). Пивот ставим в эту точку,
+        // чтобы палец указывал кончиком ровно на цель, а не перекрывал её ладонью.
+        static readonly Vector2 TapTipPivot = new Vector2(0.297f, 0.964f);
+
         static GameRoot _game;
         static PlayerProfile _profile;
         static RectTransform _layer;
@@ -214,6 +222,20 @@ namespace AnimalArena
                 EnsureUi();
                 RefreshCaption();
             }
+        }
+
+        /// <summary>
+        /// Перезапуск активного обучения с первого шага (например, после перестройки
+        /// UI при смене языка). Прогресс игрока не сбрасывается.
+        /// </summary>
+        public static void Restart()
+        {
+            if (!Active) return;
+
+            _index = 0;
+            EnsureUi();
+            RefreshCaption();
+            RefreshPointer();
         }
 
         public static void Tick()
@@ -289,6 +311,25 @@ namespace AnimalArena
             SaveManager.SaveNow();
         }
 
+        /// <summary>
+        /// Обучение уже пройдено в загруженном сохранении (например, пришло из облака
+        /// с другого устройства). Запоминаем это и мягко отключаем текущее обучение.
+        /// </summary>
+        public static void MarkCompletedFromSave()
+        {
+            if (!IsCompleted)
+            {
+                PlayerPrefs.SetInt(PrefsKey, 1);
+                PlayerPrefs.Save();
+            }
+
+            if (!Active) return;
+
+            Active = false;
+            HidePointer();
+            if (_banner != null) _banner.gameObject.SetActive(false);
+        }
+
         public static void ResetProgressFlag()
         {
             PlayerPrefs.DeleteKey(PrefsKey);
@@ -304,6 +345,7 @@ namespace AnimalArena
 
             string id = target.TutorialId;
             if (id == PopupOkId) return false; // попапы (например, поражение) всегда можно закрыть
+            if (id == SoundId) return false;   // звук можно включать/выключать в любой момент
             if (string.IsNullOrEmpty(id)) return true;
 
             var allowed = Steps[_index].Allowed;
@@ -409,11 +451,13 @@ namespace AnimalArena
         static void BuildPointer()
         {
             var sprite = GameArt.Tap;
+            Vector2 pivot;
             if (sprite != null)
             {
                 var image = UiKit.ImgSprite(_layer, "TutorialPointer", 0f, 0f, 110f, 140f, sprite, true);
                 _pointerImage = image;
                 _pointer = image.rectTransform;
+                pivot = TapTipPivot;
             }
             else
             {
@@ -423,11 +467,14 @@ namespace AnimalArena
                 _pointer = image.rectTransform;
                 UiKit.Label(_pointer, "Mark", "!", 0f, 0f, 96f, 96f, 54, UiTheme.Bg,
                     TextAnchor.MiddleCenter, FontStyle.Bold);
+                pivot = new Vector2(0.5f, 0.5f);
             }
 
             _pointer.anchorMin = new Vector2(0.5f, 0.5f);
             _pointer.anchorMax = new Vector2(0.5f, 0.5f);
-            _pointer.pivot = new Vector2(0.5f, 0.5f);
+            // Пивот в кончике пальца: позиционирование и пульсация идут вокруг него,
+            // поэтому кончик всегда остаётся точно на цели.
+            _pointer.pivot = pivot;
             _pointer.gameObject.SetActive(false);
         }
 

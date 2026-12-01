@@ -30,7 +30,7 @@ namespace AnimalArena
         public static readonly Color Locked = Hex("#39414F");
 
         // --- Цвета названий животных по категориям (текст карточек) ---
-        public static readonly Color CategoryTextTank = Hex("#57C96B");   // зелёный
+        public static readonly Color CategoryTextTank = Hex("#2F8F46");   // тёмно-зелёный
         public static readonly Color CategoryTextHeavy = Hex("#E05A55");  // красный
         public static readonly Color CategoryTextSlimy = Hex("#3FA7D6");  // голубой
         public static readonly Color CategoryTextFast = Hex("#E0A24A");   // леопардовый
@@ -44,11 +44,14 @@ namespace AnimalArena
         public const string StatStrengthHex = "#FF7FB8";
         /// <summary>Ловкость — зелёный.</summary>
         public const string StatAgilityHex = "#57C96B";
+        /// <summary>Агрессивность — тёмно-оранжевый.</summary>
+        public const string StatAggressionHex = "#C9762A";
 
         public static readonly Color StatHealth = Hex(StatHealthHex);
         public static readonly Color StatStamina = Hex(StatStaminaHex);
         public static readonly Color StatStrength = Hex(StatStrengthHex);
         public static readonly Color StatAgility = Hex(StatAgilityHex);
+        public static readonly Color StatAggression = Hex(StatAggressionHex);
 
         public static readonly Color ReservedFrame = Hex("#C43B3B");
         public static readonly Color ReservedBody = Hex("#33181B");

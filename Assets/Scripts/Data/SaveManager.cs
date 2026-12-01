@@ -28,16 +28,8 @@ namespace AnimalArena
         static string _startFingerprint = string.Empty;
         static string _lastFingerprint = string.Empty;
         static float _nextCheckAt;
-
-        /// <summary>Сообщение о загрузке, которое нужно показать после построения UI.</summary>
-        public static string LastLoadMessage { get; private set; }
-
-        public static string TakeLastLoadMessage()
-        {
-            string message = LastLoadMessage;
-            LastLoadMessage = null;
-            return message;
-        }
+        /// <summary>Последнее облачное сохранение, которое мы уже видели (чтобы применить его один раз).</summary>
+        static string _lastCloudPayload = string.Empty;
 
         /// <summary>
         /// В редакторе с выключенным Domain Reload статические поля переживают выход из Play.
@@ -58,7 +50,7 @@ namespace AnimalArena
             _startFingerprint = string.Empty;
             _lastFingerprint = string.Empty;
             _nextCheckAt = 0f;
-            LastLoadMessage = null;
+            _lastCloudPayload = string.Empty;
         }
 
         public static bool IsAuthorized
@@ -168,6 +160,7 @@ namespace AnimalArena
             YG2.saves.animalArenaSave = json;
             YG2.saves.animalArenaSavedAt = data.savedAtUtcTicks;
             YG2.saves.animalArenaVersion = SaveVersion;
+            _lastCloudPayload = json;
 
             YG2.SaveProgress(delegate(bool success)
             {
@@ -186,7 +179,36 @@ namespace AnimalArena
         static void OnSdkData()
         {
             var root = GameRoot.Instance;
-            if (root != null) HandleAuthState(root.Profile);
+            if (root == null) return;
+
+            HandleAuthState(root.Profile);
+            TryApplyLateCloudSave(root.Profile);
+        }
+
+        /// <summary>
+        /// Облачное сохранение приходит из JS асинхронно. Если авторизация стала
+        /// известна раньше, HandleAuthState больше не перечитывает облако — ловим
+        /// появление новых данных отдельно и применяем их.
+        /// </summary>
+        static void TryApplyLateCloudSave(PlayerProfile profile)
+        {
+            if (YG2.saves == null) return;
+
+            string payload = YG2.saves.animalArenaSave;
+            if (string.IsNullOrEmpty(payload) || payload == _lastCloudPayload) return;
+
+            GameSaveData cloud = Parse(payload);
+            if (cloud == null) return;
+
+            _lastCloudPayload = payload;
+
+            if (!IsAuthorized) return;
+
+            // Облако пришло позже первой загрузки — разрешаем загрузить его ещё раз.
+            _loadedFromCloud = false;
+            LoadBest(profile);
+
+            if (GameRoot.Instance != null) GameRoot.Instance.RefreshCurrent();
         }
 
         static void HandleAuthState(PlayerProfile profile)
@@ -232,6 +254,34 @@ namespace AnimalArena
 
             GameSaveData cloud = Parse(YG2.saves != null ? YG2.saves.animalArenaSave : null);
             GameSaveData local = Parse(PlayerPrefs.GetString(PrefsKey, string.Empty));
+            _lastCloudPayload = YG2.saves != null ? YG2.saves.animalArenaSave : string.Empty;
+
+            bool localTutorialDone = Tutorial.IsCompleted || (local != null && local.tutorialCompleted > 0);
+            bool cloudTutorialDone = cloud != null && cloud.tutorialCompleted > 0;
+
+            // Обучение не пройдено на этом устройстве — локальный прогресс не поднимаем
+            // (иначе обучение начнётся поверх старого состояния). Облако при этом проверяем.
+            if (!localTutorialDone) local = null;
+
+            // Облако с пройденным обучением главнее «свежего» устройства:
+            // иначе новый телефон сбросит прогресс и затрёт облако пустым сохранением.
+            if (cloudTutorialDone && !localTutorialDone)
+            {
+                Apply(cloud, profile);
+                _loadedFromCloud = true;
+                SaveNow(profile);
+                return;
+            }
+
+            // На этом устройстве обучение пройдено, а в облаке — нет: облако устарело
+            // (или было затёрто новым устройством), поднимаем локальный прогресс.
+            if (localTutorialDone && !cloudTutorialDone && local != null)
+            {
+                Apply(local, profile);
+                _loadedFromCloud = true;
+                if (IsAuthorized) SaveNow(profile);
+                return;
+            }
 
             bool profileWasTouched = _startFingerprintCaptured &&
                                      Fingerprint(profile) != _startFingerprint;
@@ -244,7 +294,6 @@ namespace AnimalArena
                     // а отправляем текущее состояние в облако.
                     _loadedFromCloud = true;
                     SaveNow(profile);
-                    Toast(Loc.T("save.cloud_uploaded"));
                     return;
                 }
 
@@ -253,13 +302,11 @@ namespace AnimalArena
                     Apply(local, profile);
                     _loadedFromCloud = true;
                     SaveNow(profile);
-                    Toast(Loc.T("save.local_to_cloud"));
                     return;
                 }
 
                 Apply(cloud, profile);
                 _loadedFromCloud = true;
-                Toast(Loc.T("save.cloud_loaded"));
                 return;
             }
 
@@ -267,7 +314,6 @@ namespace AnimalArena
             {
                 Apply(cloud, profile);
                 _loadedFromCloud = true;
-                Toast(Loc.T("save.cloud_loaded"));
                 return;
             }
 
@@ -278,7 +324,6 @@ namespace AnimalArena
                 {
                     _loadedFromCloud = true;
                     SaveNow(profile);
-                    Toast(Loc.T("save.local_to_cloud"));
                 }
                 return;
             }
@@ -297,12 +342,6 @@ namespace AnimalArena
             if (GameRoot.Instance != null) GameRoot.Instance.RefreshCurrent();
         }
 
-        static void Toast(string message)
-        {
-            LastLoadMessage = message;
-            if (GameRoot.Instance != null) GameRoot.Instance.Toast(message);
-        }
-
         // --- Сериализация ---
 
         static GameSaveData Capture(PlayerProfile p)
@@ -310,6 +349,7 @@ namespace AnimalArena
             var data = new GameSaveData
             {
                 version = SaveVersion,
+                tutorialCompleted = Tutorial.IsCompleted ? 1 : 0,
                 gold = p.Gold,
                 vetLevel = p.VetLevel,
                 stableLevel = p.StableLevel,
@@ -367,6 +407,10 @@ namespace AnimalArena
             ApplySlots(p.Storage, data.storage);
             ApplySlots(p.Team, data.team);
             ApplySlots(p.UniqueSlots, data.unique);
+
+            // Обучение хранится в сохранении, чтобы переходить между устройствами.
+            // Если облако/локалка говорят, что обучение пройдено — прекращаем его.
+            if (data.tutorialCompleted > 0) Tutorial.MarkCompletedFromSave();
         }
 
         static void ApplySlots(AnimalInstance[] slots, AnimalSaveData[] saved)
@@ -454,6 +498,7 @@ namespace AnimalArena
     public class GameSaveData
     {
         public int version;
+        public int tutorialCompleted;
         public long savedAtUtcTicks;
         public int gold;
         public int vetLevel;
